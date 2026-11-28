@@ -10,6 +10,7 @@ public struct BarveilPreferences: Codable, Equatable, Sendable {
     public var autoExpandOnExternalDisplay: Bool
     public var hotkey: HotkeyDescriptor
     public var itemSections: [String: MenuBarSection]
+    public var proxyIcons: [ProxyIconConfig]
 
     public init(
         launchAtLogin: Bool = false,
@@ -18,7 +19,8 @@ public struct BarveilPreferences: Codable, Equatable, Sendable {
         autoCollapseDelay: TimeInterval = 5.0,
         autoExpandOnExternalDisplay: Bool = true,
         hotkey: HotkeyDescriptor = .defaultToggle,
-        itemSections: [String: MenuBarSection] = [:]
+        itemSections: [String: MenuBarSection] = [:],
+        proxyIcons: [ProxyIconConfig] = []
     ) {
         self.launchAtLogin = launchAtLogin
         self.expandMode = expandMode
@@ -27,6 +29,30 @@ public struct BarveilPreferences: Codable, Equatable, Sendable {
         self.autoExpandOnExternalDisplay = autoExpandOnExternalDisplay
         self.hotkey = hotkey
         self.itemSections = itemSections
+        self.proxyIcons = proxyIcons
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case launchAtLogin
+        case expandMode
+        case autoCollapseEnabled
+        case autoCollapseDelay
+        case autoExpandOnExternalDisplay
+        case hotkey
+        case itemSections
+        case proxyIcons
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
+        self.expandMode = try container.decodeIfPresent(ExpandMode.self, forKey: .expandMode) ?? .inline
+        self.autoCollapseEnabled = try container.decodeIfPresent(Bool.self, forKey: .autoCollapseEnabled) ?? true
+        self.autoCollapseDelay = try container.decodeIfPresent(TimeInterval.self, forKey: .autoCollapseDelay) ?? 5.0
+        self.autoExpandOnExternalDisplay = try container.decodeIfPresent(Bool.self, forKey: .autoExpandOnExternalDisplay) ?? true
+        self.hotkey = try container.decodeIfPresent(HotkeyDescriptor.self, forKey: .hotkey) ?? .defaultToggle
+        self.itemSections = try container.decodeIfPresent([String: MenuBarSection].self, forKey: .itemSections) ?? [:]
+        self.proxyIcons = try container.decodeIfPresent([ProxyIconConfig].self, forKey: .proxyIcons) ?? []
     }
 }
 

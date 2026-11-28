@@ -7,6 +7,7 @@ import SwiftUI
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     public let preferencesStore = PreferencesStore()
+    public let proxyIconManager = ProxyIconManager()
     public private(set) var engine: (any MenuBarEngine)?
     private let floatingBarController = FloatingBarController()
     private var fallbackStatusItem: NSStatusItem?
@@ -30,6 +31,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         print("[Barveil] Permissions -> Accessibility: \(permissions.accessibility.rawValue), FullDiskAccess: \(permissions.fullDiskAccess.rawValue), ScreenRecording: \(permissions.screenRecording.rawValue)")
 
         installSignalHandlers()
+
+        proxyIconManager.onOpenSettings = { [weak self] in
+            self?.openSettingsWindow()
+        }
+        proxyIconManager.onRestoreOriginalIcon = { [weak self] config in
+            self?.preferencesStore.preferences.proxyIcons.removeAll { $0.id == config.id }
+        }
+        proxyIconManager.onRequestChangeIcon = { [weak self] _ in
+            self?.openSettingsWindow()
+        }
+        proxyIconManager.start(with: preferencesStore.preferences.proxyIcons)
 
         if let legacyEngine = routedEngine as? LegacyMenuBarEngine {
             legacyEngine.onOpenSettings = { [weak self] in
@@ -57,6 +69,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     public func restoreAllOnExit() {
         floatingBarController.dismiss()
+        proxyIconManager.stop()
         engine?.restoreAllOnExit()
     }
 
