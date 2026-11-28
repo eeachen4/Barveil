@@ -59,30 +59,48 @@ public final class SettingsViewModel: ObservableObject {
     @Published public var errorMessage: String?
     @Published public var missingPermissionKind: PermissionKind?
 
+    public typealias LaunchAtLoginStateProvider = @MainActor () -> Bool
+    public typealias LaunchAtLoginStatusProvider = @MainActor () -> String
+    public typealias LaunchAtLoginSetter = @MainActor (Bool) throws -> Void
+
     public let engine: any MenuBarEngine
     public let preferencesStore: PreferencesStore
     public let proxyIconManager: ProxyIconManager
     public let permissionManager: PermissionManager
     public let osVersionDescription: String
 
+    private let launchAtLoginStateProvider: LaunchAtLoginStateProvider
+    private let launchAtLoginStatusProvider: LaunchAtLoginStatusProvider
+    private let launchAtLoginSetter: LaunchAtLoginSetter
     private var cancellables: Set<AnyCancellable> = []
+    nonisolated(unsafe) private var refreshTask: Task<Void, Never>?
+    private var refreshGeneration: UInt64 = 0
 
     public init(
         engine: any MenuBarEngine,
         preferencesStore: PreferencesStore,
         proxyIconManager: ProxyIconManager,
         permissionManager: PermissionManager = .shared,
-        osVersionDescription: String = ProcessInfo.processInfo.operatingSystemVersionString
+        osVersionDescription: String = ProcessInfo.processInfo.operatingSystemVersionString,
+        launchAtLoginStateProvider: LaunchAtLoginStateProvider? = nil,
+        launchAtLoginStatusProvider: LaunchAtLoginStatusProvider? = nil,
+        launchAtLoginSetter: LaunchAtLoginSetter? = nil
     ) {
         self.engine = engine
         self.preferencesStore = preferencesStore
         self.proxyIconManager = proxyIconManager
         self.permissionManager = permissionManager
         self.osVersionDescription = osVersionDescription
+        let stateProvider = launchAtLoginStateProvider ?? { LaunchAtLoginManager.isEnabled }
+        let statusProvider = launchAtLoginStatusProvider ?? { LaunchAtLoginManager.statusDescription }
+        let setter = launchAtLoginSetter ?? { try LaunchAtLoginManager.setEnabled($0) }
+        self.launchAtLoginStateProvider = stateProvider
+        self.launchAtLoginStatusProvider = statusProvider
+        self.launchAtLoginSetter = setter
         self.isHidden = engine.isHidden
         self.permissionSnapshot = permissionManager.snapshot()
-        self.launchAtLoginEnabled = LaunchAtLoginManager.isEnabled || preferencesStore.preferences.launchAtLogin
-        self.launchAtLoginStatus = LaunchAtLoginManager.statusDescription
+        self.launchAtLoginEnabled = stateProvider()
+        self.launchAtLoginStatus = statusProvider()
 
         preferencesStore.$preferences
             .removeDuplicates()
@@ -91,6 +109,10 @@ public final class SettingsViewModel: ObservableObject {
                 self?.applyPreferences(prefs)
             }
             .store(in: &cancellables)
+    }
+
+    deinit {
+        refreshTask?.cancel()
     }
 
     public var engineKind: EngineKind { engine.engineKind }
@@ -104,9 +126,7 @@ public final class SettingsViewModel: ObservableObject {
     public func refreshAll() {
         refreshPermissions()
         refreshLaunchAtLoginStatus()
-        Task {
-            await refreshItems()
-        }
+        triggerRefreshItems()
     }
 
     public func refreshPermissions() {
@@ -114,17 +134,36 @@ public final class SettingsViewModel: ObservableObject {
     }
 
     public func refreshLaunchAtLoginStatus() {
-        launchAtLoginStatus = LaunchAtLoginManager.statusDescription
-        if LaunchAtLoginManager.isEnabled {
-            launchAtLoginEnabled = true
+        launchAtLoginStatus = launchAtLoginStatusProvider()
+        launchAtLoginEnabled = launchAtLoginStateProvider()
+    }
+
+    /// Starts a new refresh task after cancelling any previously in-flight `refreshTask`.
+    public func triggerRefreshItems() {
+        refreshTask?.cancel()
+        refreshGeneration &+= 1
+        let generation = refreshGeneration
+        refreshTask = Task { @MainActor [weak self] in
+            await self?.performRefreshItems(generation: generation)
         }
     }
 
     public func refreshItems() async {
+        triggerRefreshItems()
+        await refreshTask?.value
+    }
+
+    private func performRefreshItems(generation: UInt64) async {
         isLoadingItems = true
-        defer { isLoadingItems = false }
+        defer {
+            if refreshGeneration == generation {
+                isLoadingItems = false
+                refreshTask = nil
+            }
+        }
         do {
             let fetched = try await engine.fetchItems()
+            guard !Task.isCancelled, refreshGeneration == generation else { return }
             self.items = fetched.map { item in
                 var copy = item
                 if let savedSection = preferencesStore.preferences.itemSections[item.bundleIdentifier] {
@@ -135,9 +174,13 @@ public final class SettingsViewModel: ObservableObject {
             self.isHidden = engine.isHidden
             self.errorMessage = nil
             self.missingPermissionKind = nil
+        } catch is CancellationError {
+            return
         } catch let engineError as MenuBarEngineError {
+            guard !Task.isCancelled, refreshGeneration == generation else { return }
             handleEngineError(engineError)
         } catch {
+            guard !Task.isCancelled, refreshGeneration == generation else { return }
             self.errorMessage = error.localizedDescription
         }
     }
@@ -164,15 +207,16 @@ public final class SettingsViewModel: ObservableObject {
 
     public func setLaunchAtLogin(_ enabled: Bool) {
         do {
-            try LaunchAtLoginManager.setEnabled(enabled)
+            try launchAtLoginSetter(enabled)
             preferencesStore.preferences.launchAtLogin = enabled
             launchAtLoginEnabled = enabled
-            launchAtLoginStatus = LaunchAtLoginManager.statusDescription
+            launchAtLoginStatus = launchAtLoginStatusProvider()
             errorMessage = nil
         } catch {
-            preferencesStore.preferences.launchAtLogin = enabled
-            launchAtLoginEnabled = LaunchAtLoginManager.isEnabled
-            launchAtLoginStatus = LaunchAtLoginManager.statusDescription
+            let actualEnabled = launchAtLoginStateProvider()
+            preferencesStore.preferences.launchAtLogin = actualEnabled
+            launchAtLoginEnabled = actualEnabled
+            launchAtLoginStatus = launchAtLoginStatusProvider()
             errorMessage = "Login item registration requires running from bundled Barveil.app (\(error.localizedDescription))."
         }
     }

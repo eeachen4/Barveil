@@ -97,6 +97,108 @@ final class Milestone6Tests: XCTestCase {
     func testLaunchAtLoginStatusDescriptionIsNonEmpty() {
         XCTAssertFalse(LaunchAtLoginManager.statusDescription.isEmpty)
     }
+
+    @MainActor
+    func testSetLaunchAtLoginFailureDoesNotDirtyPersistedPreferences() {
+        struct MockLoginError: LocalizedError {
+            var errorDescription: String? { "SMAppService failed" }
+        }
+
+        let prefsStore = PreferencesStore(fileURL: tempDir.appendingPathComponent("prefs-launch.json"))
+        XCTAssertFalse(prefsStore.preferences.launchAtLogin)
+
+        var systemLaunchAtLogin = false
+        let engine = LegacyMenuBarEngine()
+        let proxyManager = ProxyIconManager(
+            statusItemFactory: { _, _, _ in DummyHandle() },
+            runningAppsProvider: { [] }
+        )
+
+        let viewModel = SettingsViewModel(
+            engine: engine,
+            preferencesStore: prefsStore,
+            proxyIconManager: proxyManager,
+            launchAtLoginStateProvider: { systemLaunchAtLogin },
+            launchAtLoginStatusProvider: { systemLaunchAtLogin ? "Enabled" : "Not Registered" },
+            launchAtLoginSetter: { _ in throw MockLoginError() }
+        )
+
+        // Attempt to enable fails -> persisted preferences MUST stay false matching system state.
+        viewModel.setLaunchAtLogin(true)
+        XCTAssertFalse(prefsStore.preferences.launchAtLogin)
+        XCTAssertFalse(viewModel.launchAtLoginEnabled)
+        XCTAssertNotNil(viewModel.errorMessage)
+
+        // Even if system was already enabled and disable fails -> persisted preferences stay true.
+        systemLaunchAtLogin = true
+        prefsStore.preferences.launchAtLogin = true
+        viewModel.setLaunchAtLogin(false)
+        XCTAssertTrue(prefsStore.preferences.launchAtLogin)
+        XCTAssertTrue(viewModel.launchAtLoginEnabled)
+    }
+
+    @MainActor
+    func testRefreshItemsCancelsStaleFetchAndKeepsLatestResults() async {
+        let prefsStore = PreferencesStore(fileURL: tempDir.appendingPathComponent("prefs-refresh.json"))
+        let slowEngine = SequencedMockEngine(responses: [
+            (delayNanoseconds: 120_000_000, items: [
+                MenuBarItem(id: "stale", bundleIdentifier: "com.example.stale", appName: "StaleApp", section: .visible)
+            ]),
+            (delayNanoseconds: 15_000_000, items: [
+                MenuBarItem(id: "fresh", bundleIdentifier: "com.example.fresh", appName: "FreshApp", section: .visible)
+            ])
+        ])
+        let proxyManager = ProxyIconManager(
+            statusItemFactory: { _, _, _ in DummyHandle() },
+            runningAppsProvider: { [] }
+        )
+        let viewModel = SettingsViewModel(
+            engine: slowEngine,
+            preferencesStore: prefsStore,
+            proxyIconManager: proxyManager
+        )
+
+        // Start slow refresh #1, then immediately trigger faster refresh #2.
+        viewModel.triggerRefreshItems()
+        try? await Task.sleep(nanoseconds: 10_000_000)
+        await viewModel.refreshItems()
+
+        // Wait past slow refresh #1's original delay to verify it cannot overwrite fresh results.
+        try? await Task.sleep(nanoseconds: 140_000_000)
+
+        XCTAssertEqual(viewModel.items.map(\.bundleIdentifier), ["com.example.fresh"])
+        XCTAssertFalse(viewModel.isLoadingItems)
+    }
+}
+
+@MainActor
+private final class SequencedMockEngine: MenuBarEngine {
+    let engineKind: EngineKind = .legacy
+    let supportsFloatingBar: Bool = true
+    private(set) var isHidden: Bool = false
+
+    private var responses: [(delayNanoseconds: UInt64, items: [MenuBarItem])]
+    private var nextIndex: Int = 0
+
+    init(responses: [(delayNanoseconds: UInt64, items: [MenuBarItem])]) {
+        self.responses = responses
+    }
+
+    func start() {}
+
+    func fetchItems() async throws -> [MenuBarItem] {
+        let idx = min(nextIndex, max(0, responses.count - 1))
+        nextIndex += 1
+        let response = responses[idx]
+        if response.delayNanoseconds > 0 {
+            try await Task.sleep(nanoseconds: response.delayNanoseconds)
+        }
+        return response.items
+    }
+
+    func setHidden(_ hidden: Bool) throws { isHidden = hidden }
+    func toggleHidden() throws { isHidden.toggle() }
+    func restoreAllOnExit() { isHidden = false }
 }
 
 @MainActor
