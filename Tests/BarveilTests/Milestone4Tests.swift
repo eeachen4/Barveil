@@ -163,6 +163,46 @@ final class Milestone4Tests: XCTestCase {
         XCTAssertEqual(hidden[0].windowID, 203)
     }
 
+    func testParseWindowIDSafelyHandles32BitAnd64BitSyntheticNSNumbers() {
+        // Standard 32-bit window numbers (UInt32, Int, NSNumber)
+        XCTAssertEqual(MenuBarWindowScanner.parseWindowID(from: UInt32(203_799)), 203_799)
+        XCTAssertEqual(MenuBarWindowScanner.parseWindowID(from: NSNumber(value: Int64(203_799))), 203_799)
+        XCTAssertEqual(MenuBarWindowScanner.parseWindowID(fromWindowNumber: 203_799), 203_799)
+
+        // macOS 26+ 64-bit synthetic windowNumber with embedded lower 32-bit CGWindowID
+        let syntheticWithPayload: Int64 = (Int64(1) << 32) | Int64(203_783)
+        XCTAssertEqual(MenuBarWindowScanner.parseWindowID(from: NSNumber(value: syntheticWithPayload)), 203_783)
+        XCTAssertEqual(MenuBarWindowScanner.parseWindowID(fromWindowNumber: Int(syntheticWithPayload)), 203_783)
+
+        // macOS 26+ 64-bit pure high-bit sentinel (low 32 bits == 0) -> safely returns nil without crashing
+        let syntheticSentinel: Int64 = Int64(2) << 32
+        XCTAssertNil(MenuBarWindowScanner.parseWindowID(from: NSNumber(value: syntheticSentinel)))
+        XCTAssertNil(MenuBarWindowScanner.parseWindowID(fromWindowNumber: Int(syntheticSentinel)))
+
+        // Invalid / zero / negative / boolean / float values -> safely nil
+        XCTAssertNil(MenuBarWindowScanner.parseWindowID(from: NSNumber(value: 0)))
+        XCTAssertNil(MenuBarWindowScanner.parseWindowID(from: NSNumber(value: -42)))
+        XCTAssertNil(MenuBarWindowScanner.parseWindowID(from: NSNumber(value: true)))
+        XCTAssertNil(MenuBarWindowScanner.parseWindowID(from: NSNumber(value: 12.5)))
+        XCTAssertNil(MenuBarWindowScanner.parseWindowID(from: "203799"))
+
+        // End-to-end raw CGWindowList dictionary parsing with 64-bit NSNumber window ID
+        let rawEntry: [String: Any] = [
+            kCGWindowNumber as String: NSNumber(value: syntheticWithPayload),
+            kCGWindowOwnerPID as String: NSNumber(value: Int32(3120)),
+            kCGWindowLayer as String: NSNumber(value: MenuBarWindowScanner.statusWindowLevel),
+            kCGWindowOwnerName as String: "Control Center",
+            kCGWindowName as String: "Item-0",
+            kCGWindowBounds as String: CGRect(x: 900, y: 0, width: 32, height: 33).dictionaryRepresentation,
+            kCGWindowAlpha as String: NSNumber(value: 1.0),
+            kCGWindowIsOnscreen as String: NSNumber(value: true)
+        ]
+        let parsed = MenuBarWindowScanner.parseRawWindowInfo(from: rawEntry) { _ in "com.example.app" }
+        XCTAssertEqual(parsed?.windowID, 203_783)
+        XCTAssertEqual(parsed?.ownerPID, 3120)
+        XCTAssertEqual(parsed?.bundleIdentifier, "com.example.app")
+    }
+
     func testFloatingBarLayoutAnchorsSixPointsBelowButtonCentered() {
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 944)
         let anchor = CGRect(x: 1100, y: 944, width: 28, height: 24)

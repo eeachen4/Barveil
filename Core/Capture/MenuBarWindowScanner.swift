@@ -49,6 +49,83 @@ public final class MenuBarWindowScanner: Sendable {
 
     public init() {}
 
+    /// Safely parses a `CGWindowID` from a CoreGraphics dictionary value (`NSNumber`) or AppKit `NSWindow.windowNumber`.
+    /// Handles both standard 32-bit window IDs and macOS 26+ 64-bit synthetic remote status item window numbers
+    /// without integer overflow crashes or silently dropping valid 64-bit `NSNumber` payloads.
+    public static func parseWindowID(from rawValue: Any?) -> CGWindowID? {
+        guard let rawValue else { return nil }
+
+        // Reject booleans before NSNumber/integer bridging (NSNumber(value: true) otherwise bridges to UInt32(1)).
+        if rawValue is Bool {
+            return nil
+        }
+
+        if let number = rawValue as? NSNumber {
+            if CFGetTypeID(number) == CFBooleanGetTypeID() || CFNumberIsFloatType(number) {
+                return nil
+            }
+            let signed64 = number.int64Value
+            if signed64 < 0 {
+                return nil
+            }
+            let rawUInt64 = number.uint64Value
+            guard rawUInt64 > 0 else { return nil }
+
+            // Standard 32-bit CGWindowID.
+            if let exact = CGWindowID(exactly: rawUInt64) {
+                return exact
+            }
+
+            // macOS 26+ 64-bit synthetic remote window number: extract embedded non-zero lower 32-bit CGWindowID if present.
+            let low32 = UInt32(truncatingIfNeeded: rawUInt64)
+            return low32 > 0 ? CGWindowID(low32) : nil
+        }
+
+        return nil
+    }
+
+    /// Convenience overload for AppKit `NSWindow.windowNumber` (`Int`).
+    public static func parseWindowID(fromWindowNumber windowNumber: Int) -> CGWindowID? {
+        guard windowNumber > 0 else { return nil }
+        return parseWindowID(from: NSNumber(value: windowNumber))
+    }
+
+    /// Parses a single `CGWindowListCopyWindowInfo` dictionary entry into `RawStatusWindowInfo`.
+    public static func parseRawWindowInfo(
+        from entry: [String: Any],
+        bundleIdentifierResolver: (pid_t) -> String? = { pid in
+            NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+        }
+    ) -> RawStatusWindowInfo? {
+        guard let windowID = parseWindowID(from: entry[kCGWindowNumber as String]),
+              let pidNumber = entry[kCGWindowOwnerPID as String] as? NSNumber,
+              let layerNumber = entry[kCGWindowLayer as String] as? NSNumber,
+              let boundsDict = entry[kCGWindowBounds as String] as? NSDictionary,
+              let bounds = CGRect(dictionaryRepresentation: boundsDict) else {
+            return nil
+        }
+
+        let ownerPID = pid_t(pidNumber.int32Value)
+        let layer = layerNumber.int32Value
+        let ownerName = (entry[kCGWindowOwnerName as String] as? String) ?? ""
+        let windowName = entry[kCGWindowName as String] as? String
+        let alpha = (entry[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1.0
+        let isOnScreen = (entry[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? false
+        let bundleID = bundleIdentifierResolver(ownerPID)
+
+        return RawStatusWindowInfo(
+            windowID: windowID,
+            ownerPID: ownerPID,
+            ownerName: ownerName,
+            windowName: windowName,
+            layer: layer,
+            bounds: bounds,
+            alpha: alpha,
+            isOnScreen: isOnScreen,
+            bundleIdentifier: bundleID
+        )
+    }
+
     /// Reads all live `CGWindowListCopyWindowInfo` entries for the current desktop session.
     public func snapshotRawWindows() -> [RawStatusWindowInfo] {
         let options: CGWindowListOption = [.optionAll, .excludeDesktopElements]
@@ -56,32 +133,8 @@ public final class MenuBarWindowScanner: Sendable {
             return []
         }
 
-        return rawList.compactMap { entry -> RawStatusWindowInfo? in
-            guard let windowNumber = entry[kCGWindowNumber as String] as? UInt32,
-                  let ownerPID = entry[kCGWindowOwnerPID as String] as? pid_t,
-                  let layer = entry[kCGWindowLayer as String] as? Int32,
-                  let boundsDict = entry[kCGWindowBounds as String] as? NSDictionary,
-                  let bounds = CGRect(dictionaryRepresentation: boundsDict) else {
-                return nil
-            }
-
-            let ownerName = (entry[kCGWindowOwnerName as String] as? String) ?? ""
-            let windowName = entry[kCGWindowName as String] as? String
-            let alpha = (entry[kCGWindowAlpha as String] as? Double) ?? 1.0
-            let isOnScreen = (entry[kCGWindowIsOnscreen as String] as? Bool) ?? false
-            let bundleID = NSRunningApplication(processIdentifier: ownerPID)?.bundleIdentifier
-
-            return RawStatusWindowInfo(
-                windowID: CGWindowID(windowNumber),
-                ownerPID: ownerPID,
-                ownerName: ownerName,
-                windowName: windowName,
-                layer: layer,
-                bounds: bounds,
-                alpha: alpha,
-                isOnScreen: isOnScreen,
-                bundleIdentifier: bundleID
-            )
+        return rawList.compactMap { entry in
+            Self.parseRawWindowInfo(from: entry)
         }
     }
 

@@ -87,15 +87,13 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
         separatorItem?.button?.window?.frame
     }
 
-    /// Window number of `separatorItem`, useful for window-list filtering in Milestone 4.
-    /// Uses `CGWindowID(exactly:)` because macOS 26+ Control Center remote status items can assign 64-bit synthetic window numbers.
+    /// Window number of `separatorItem`, parsed via the unified `MenuBarWindowScanner.parseWindowID` helper
+    /// to safely handle macOS 26+ 64-bit synthetic remote status item window numbers.
     public var separatorWindowID: CGWindowID? {
-        guard let windowNumber = separatorItem?.button?.window?.windowNumber,
-              windowNumber > 0,
-              let exactID = CGWindowID(exactly: windowNumber) else {
+        guard let windowNumber = separatorItem?.button?.window?.windowNumber else {
             return nil
         }
-        return exactID
+        return MenuBarWindowScanner.parseWindowID(fromWindowNumber: windowNumber)
     }
 
     public func start() {
