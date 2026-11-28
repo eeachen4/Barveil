@@ -1,0 +1,830 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		01A6655F864AE3B3AB7DEF83 /* EngineRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28450223356459B56334B35D /* EngineRouter.swift */; };
+		07628540B89260D757FAFB5D /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7256A22C5B44A78B81F77A /* SettingsView.swift */; };
+		0AA3A857AA4013CED773A548 /* libBarveilCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = AA57F4B8B77205DC24CB45A8 /* libBarveilCore.a */; };
+		0F509BAD609F9DEC579E32E6 /* libBarveilCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = AA57F4B8B77205DC24CB45A8 /* libBarveilCore.a */; };
+		1272BB6FCCE8C321FFC784A8 /* ScreenCaptureKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B1AB29DD2FEE3FE43D6B0B2E /* ScreenCaptureKit.framework */; };
+		1710FC3AEBC6D44722321971 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34698B4383E2AFC7A8D95B20 /* AppDelegate.swift */; };
+		19669ABE46FA93AC984EC98A /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5F10D0542D0A7CEB472CF959 /* SwiftUI.framework */; };
+		32D14140296D041B7052981B /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2C90E34E80834EFDFBA063AD /* Carbon.framework */; };
+		384C57B2408D3A26A3176F03 /* ModernMenuBarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DD40884310E72E944E56003 /* ModernMenuBarEngine.swift */; };
+		499D22AEABCC56D5038DCBDC /* ServiceManagement.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9B107D7AD34EE555D18A43E9 /* ServiceManagement.framework */; };
+		4F4B86C3005D5012EB0D331E /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB38572AB5946E98ABF43FDF /* AppKit.framework */; };
+		66ABABBD9A9A5349ADF3465E /* BarveilApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B287B5150D89FC433008EFD2 /* BarveilApp.swift */; };
+		6A561E516329DCCAFFFDC6A7 /* libBarveilUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F7CC873A21BA5B7F974A9D6D /* libBarveilUI.a */; };
+		6AD343D4719F2B1158A8E4B2 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB38572AB5946E98ABF43FDF /* AppKit.framework */; };
+		7440589CB9B5943AC9D443F7 /* CaptureModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 621DBF3799FC731FD7FA4CF3 /* CaptureModule.swift */; };
+		7AE9718908E3E3534F725857 /* MenuBarItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30B27A1E55DC6D1F198E22FB /* MenuBarItem.swift */; };
+		88E87CD24935C884FBD674E1 /* ApplicationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EE3D606AB68A76376FB2A2BC /* ApplicationServices.framework */; };
+		8DCF5415E96B824BC1740A0C /* libBarveilUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F7CC873A21BA5B7F974A9D6D /* libBarveilUI.a */; };
+		96F538C91A00E656CD99DF29 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5F10D0542D0A7CEB472CF959 /* SwiftUI.framework */; };
+		A21E3472FA13D4B07FE00C0B /* PermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14FC37D27526BFDE0115FA00 /* PermissionManager.swift */; };
+		A6C877957882E1A8BEA40E36 /* MenuBarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23C85AA6B2A52990046F51D6 /* MenuBarEngine.swift */; };
+		A6E00123E6668B75282A5934 /* ProxyModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CA17073B9A51275FDCD44B5 /* ProxyModule.swift */; };
+		D311C0B781BB7C5BDACEDAE9 /* LegacyMenuBarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7BD779C3DFB3D89D76D9E22 /* LegacyMenuBarEngine.swift */; };
+		DA86C056AC51645DCDE770AB /* Milestone1Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BD33C8690AE824156F30EAC /* Milestone1Tests.swift */; };
+		F30313591B49659653796F79 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB38572AB5946E98ABF43FDF /* AppKit.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		2FA4830EB6118EC1642D6357 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CFE9E9507E94229B5745AF2C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F38793A90CB12175A3CEF654;
+			remoteInfo = BarveilUI;
+		};
+		6E5E9D1482C6C37A31088830 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CFE9E9507E94229B5745AF2C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 79BEC353E27B0249D7C783B9;
+			remoteInfo = BarveilCore;
+		};
+		902BC5A15E27BE5A56EFD109 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CFE9E9507E94229B5745AF2C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F38793A90CB12175A3CEF654;
+			remoteInfo = BarveilUI;
+		};
+		C8B3DDE47041609E6EF99FC8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CFE9E9507E94229B5745AF2C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 79BEC353E27B0249D7C783B9;
+			remoteInfo = BarveilCore;
+		};
+		E3F34FBE1BAEBA1A299B7B9C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CFE9E9507E94229B5745AF2C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 79BEC353E27B0249D7C783B9;
+			remoteInfo = BarveilCore;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		14FC37D27526BFDE0115FA00 /* PermissionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionManager.swift; sourceTree = "<group>"; };
+		1CA17073B9A51275FDCD44B5 /* ProxyModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyModule.swift; sourceTree = "<group>"; };
+		23C85AA6B2A52990046F51D6 /* MenuBarEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarEngine.swift; sourceTree = "<group>"; };
+		28450223356459B56334B35D /* EngineRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineRouter.swift; sourceTree = "<group>"; };
+		2C90E34E80834EFDFBA063AD /* Carbon.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Carbon.framework; path = System/Library/Frameworks/Carbon.framework; sourceTree = SDKROOT; };
+		2DD40884310E72E944E56003 /* ModernMenuBarEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModernMenuBarEngine.swift; sourceTree = "<group>"; };
+		30B27A1E55DC6D1F198E22FB /* MenuBarItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarItem.swift; sourceTree = "<group>"; };
+		34698B4383E2AFC7A8D95B20 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		441234EF2EC8102536578E94 /* Barveil.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Barveil.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5F10D0542D0A7CEB472CF959 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		621DBF3799FC731FD7FA4CF3 /* CaptureModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureModule.swift; sourceTree = "<group>"; };
+		6BD33C8690AE824156F30EAC /* Milestone1Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Milestone1Tests.swift; sourceTree = "<group>"; };
+		9B107D7AD34EE555D18A43E9 /* ServiceManagement.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ServiceManagement.framework; path = System/Library/Frameworks/ServiceManagement.framework; sourceTree = SDKROOT; };
+		AA57F4B8B77205DC24CB45A8 /* libBarveilCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libBarveilCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		B1AB29DD2FEE3FE43D6B0B2E /* ScreenCaptureKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ScreenCaptureKit.framework; path = System/Library/Frameworks/ScreenCaptureKit.framework; sourceTree = SDKROOT; };
+		B287B5150D89FC433008EFD2 /* BarveilApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarveilApp.swift; sourceTree = "<group>"; };
+		BC7256A22C5B44A78B81F77A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		C7BD779C3DFB3D89D76D9E22 /* LegacyMenuBarEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyMenuBarEngine.swift; sourceTree = "<group>"; };
+		EB38572AB5946E98ABF43FDF /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
+		EE3D606AB68A76376FB2A2BC /* ApplicationServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ApplicationServices.framework; path = System/Library/Frameworks/ApplicationServices.framework; sourceTree = SDKROOT; };
+		F196F1BED0A76D9652DC12E5 /* BarveilTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BarveilTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F7CC873A21BA5B7F974A9D6D /* libBarveilUI.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libBarveilUI.a; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		68FC6C01A0A2F9244C34DA8D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6AD343D4719F2B1158A8E4B2 /* AppKit.framework in Frameworks */,
+				96F538C91A00E656CD99DF29 /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0E19530B9B55E1AB61F85CD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0AA3A857AA4013CED773A548 /* libBarveilCore.a in Frameworks */,
+				6A561E516329DCCAFFFDC6A7 /* libBarveilUI.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C7F16AFF87AA6A2CF7D90B8D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0F509BAD609F9DEC579E32E6 /* libBarveilCore.a in Frameworks */,
+				8DCF5415E96B824BC1740A0C /* libBarveilUI.a in Frameworks */,
+				F30313591B49659653796F79 /* AppKit.framework in Frameworks */,
+				19669ABE46FA93AC984EC98A /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ED4567629EAA6A7D7E744C03 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4F4B86C3005D5012EB0D331E /* AppKit.framework in Frameworks */,
+				88E87CD24935C884FBD674E1 /* ApplicationServices.framework in Frameworks */,
+				32D14140296D041B7052981B /* Carbon.framework in Frameworks */,
+				1272BB6FCCE8C321FFC784A8 /* ScreenCaptureKit.framework in Frameworks */,
+				499D22AEABCC56D5038DCBDC /* ServiceManagement.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0315B0B8133090E00B01367C /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				BC7256A22C5B44A78B81F77A /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		1FA6CAED27BB3837A0A831E1 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				34698B4383E2AFC7A8D95B20 /* AppDelegate.swift */,
+				B287B5150D89FC433008EFD2 /* BarveilApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		2539393E532B8083D1A1E996 = {
+			isa = PBXGroup;
+			children = (
+				1FA6CAED27BB3837A0A831E1 /* App */,
+				DFEA8D39334E7727E8FC099F /* BarveilTests */,
+				415D375F8B03A66F7F046DB1 /* Core */,
+				48C74514F673A43AF3045E87 /* Resources */,
+				FA156518A56DAFDFFB01AD0E /* UI */,
+				C159401B380E291DCBA091DA /* Frameworks */,
+				534D9A015050807C72857F1F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		415D375F8B03A66F7F046DB1 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				8567369B30E942E7FE98B9CB /* Capture */,
+				E9BB843D7817299C08C4A722 /* Engine */,
+				7059B3D2315A89F80A413B83 /* Permissions */,
+				9B446288C70830B54A7DDB55 /* Proxy */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		48C74514F673A43AF3045E87 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		534D9A015050807C72857F1F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				441234EF2EC8102536578E94 /* Barveil.app */,
+				F196F1BED0A76D9652DC12E5 /* BarveilTests.xctest */,
+				AA57F4B8B77205DC24CB45A8 /* libBarveilCore.a */,
+				F7CC873A21BA5B7F974A9D6D /* libBarveilUI.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7059B3D2315A89F80A413B83 /* Permissions */ = {
+			isa = PBXGroup;
+			children = (
+				14FC37D27526BFDE0115FA00 /* PermissionManager.swift */,
+			);
+			path = Permissions;
+			sourceTree = "<group>";
+		};
+		8567369B30E942E7FE98B9CB /* Capture */ = {
+			isa = PBXGroup;
+			children = (
+				621DBF3799FC731FD7FA4CF3 /* CaptureModule.swift */,
+			);
+			path = Capture;
+			sourceTree = "<group>";
+		};
+		9B446288C70830B54A7DDB55 /* Proxy */ = {
+			isa = PBXGroup;
+			children = (
+				1CA17073B9A51275FDCD44B5 /* ProxyModule.swift */,
+			);
+			path = Proxy;
+			sourceTree = "<group>";
+		};
+		C159401B380E291DCBA091DA /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				EB38572AB5946E98ABF43FDF /* AppKit.framework */,
+				EE3D606AB68A76376FB2A2BC /* ApplicationServices.framework */,
+				2C90E34E80834EFDFBA063AD /* Carbon.framework */,
+				B1AB29DD2FEE3FE43D6B0B2E /* ScreenCaptureKit.framework */,
+				9B107D7AD34EE555D18A43E9 /* ServiceManagement.framework */,
+				5F10D0542D0A7CEB472CF959 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		DFEA8D39334E7727E8FC099F /* BarveilTests */ = {
+			isa = PBXGroup;
+			children = (
+				6BD33C8690AE824156F30EAC /* Milestone1Tests.swift */,
+			);
+			name = BarveilTests;
+			path = Tests/BarveilTests;
+			sourceTree = "<group>";
+		};
+		E9BB843D7817299C08C4A722 /* Engine */ = {
+			isa = PBXGroup;
+			children = (
+				28450223356459B56334B35D /* EngineRouter.swift */,
+				C7BD779C3DFB3D89D76D9E22 /* LegacyMenuBarEngine.swift */,
+				23C85AA6B2A52990046F51D6 /* MenuBarEngine.swift */,
+				30B27A1E55DC6D1F198E22FB /* MenuBarItem.swift */,
+				2DD40884310E72E944E56003 /* ModernMenuBarEngine.swift */,
+			);
+			path = Engine;
+			sourceTree = "<group>";
+		};
+		FA156518A56DAFDFFB01AD0E /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				0315B0B8133090E00B01367C /* Settings */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		09EE65948F4FC25F14187861 /* Barveil */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 41231769D4E78A762D8370C4 /* Build configuration list for PBXNativeTarget "Barveil" */;
+			buildPhases = (
+				963302255CF1FAFBA6C1FAD9 /* Sources */,
+				C7F16AFF87AA6A2CF7D90B8D /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DF84146610AFA6995506A417 /* PBXTargetDependency */,
+				467B6C8FEA8C473D314230FD /* PBXTargetDependency */,
+			);
+			name = Barveil;
+			packageProductDependencies = (
+			);
+			productName = Barveil;
+			productReference = 441234EF2EC8102536578E94 /* Barveil.app */;
+			productType = "com.apple.product-type.application";
+		};
+		10B36938AED18E3B1C2E4BA4 /* BarveilTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 75662DE55A0D8665A3C8163A /* Build configuration list for PBXNativeTarget "BarveilTests" */;
+			buildPhases = (
+				32B2B54A0813F9E3E6908D0A /* Sources */,
+				C0E19530B9B55E1AB61F85CD /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B503E3F786FC7C1BA184748E /* PBXTargetDependency */,
+				B76219374D8B6057A3B9A30C /* PBXTargetDependency */,
+			);
+			name = BarveilTests;
+			packageProductDependencies = (
+			);
+			productName = BarveilTests;
+			productReference = F196F1BED0A76D9652DC12E5 /* BarveilTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		79BEC353E27B0249D7C783B9 /* BarveilCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3707204EA3E3D08E499D67A1 /* Build configuration list for PBXNativeTarget "BarveilCore" */;
+			buildPhases = (
+				77BDEAA282FF4ABAD4FFA82A /* Sources */,
+				DC1CAD97216184E8429BEE49 /* Copy Swift Objective-C Interface Header */,
+				ED4567629EAA6A7D7E744C03 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BarveilCore;
+			packageProductDependencies = (
+			);
+			productName = BarveilCore;
+			productReference = AA57F4B8B77205DC24CB45A8 /* libBarveilCore.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		F38793A90CB12175A3CEF654 /* BarveilUI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 261DE52D122EFF5F676C745E /* Build configuration list for PBXNativeTarget "BarveilUI" */;
+			buildPhases = (
+				B7953D7B31BE4C01E5BCA4C8 /* Sources */,
+				509C48A26CA750A217CDF54D /* Copy Swift Objective-C Interface Header */,
+				68FC6C01A0A2F9244C34DA8D /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3C8A6940CB30DC47B45CD0FF /* PBXTargetDependency */,
+			);
+			name = BarveilUI;
+			packageProductDependencies = (
+			);
+			productName = BarveilUI;
+			productReference = F7CC873A21BA5B7F974A9D6D /* libBarveilUI.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		CFE9E9507E94229B5745AF2C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					09EE65948F4FC25F14187861 = {
+						ProvisioningStyle = Automatic;
+					};
+					10B36938AED18E3B1C2E4BA4 = {
+						ProvisioningStyle = Automatic;
+					};
+					79BEC353E27B0249D7C783B9 = {
+						ProvisioningStyle = Automatic;
+					};
+					F38793A90CB12175A3CEF654 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = ED38E270DA63F56A13C8DB0F /* Build configuration list for PBXProject "Barveil" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 2539393E532B8083D1A1E996;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				09EE65948F4FC25F14187861 /* Barveil */,
+				79BEC353E27B0249D7C783B9 /* BarveilCore */,
+				10B36938AED18E3B1C2E4BA4 /* BarveilTests */,
+				F38793A90CB12175A3CEF654 /* BarveilUI */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		509C48A26CA750A217CDF54D /* Copy Swift Objective-C Interface Header */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DERIVED_SOURCES_DIR)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			name = "Copy Swift Objective-C Interface Header";
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/include/$(PRODUCT_MODULE_NAME)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "ditto \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+		DC1CAD97216184E8429BEE49 /* Copy Swift Objective-C Interface Header */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DERIVED_SOURCES_DIR)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			name = "Copy Swift Objective-C Interface Header";
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/include/$(PRODUCT_MODULE_NAME)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "ditto \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		32B2B54A0813F9E3E6908D0A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA86C056AC51645DCDE770AB /* Milestone1Tests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		77BDEAA282FF4ABAD4FFA82A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7440589CB9B5943AC9D443F7 /* CaptureModule.swift in Sources */,
+				01A6655F864AE3B3AB7DEF83 /* EngineRouter.swift in Sources */,
+				D311C0B781BB7C5BDACEDAE9 /* LegacyMenuBarEngine.swift in Sources */,
+				A6C877957882E1A8BEA40E36 /* MenuBarEngine.swift in Sources */,
+				7AE9718908E3E3534F725857 /* MenuBarItem.swift in Sources */,
+				384C57B2408D3A26A3176F03 /* ModernMenuBarEngine.swift in Sources */,
+				A21E3472FA13D4B07FE00C0B /* PermissionManager.swift in Sources */,
+				A6E00123E6668B75282A5934 /* ProxyModule.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		963302255CF1FAFBA6C1FAD9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1710FC3AEBC6D44722321971 /* AppDelegate.swift in Sources */,
+				66ABABBD9A9A5349ADF3465E /* BarveilApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7953D7B31BE4C01E5BCA4C8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				07628540B89260D757FAFB5D /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3C8A6940CB30DC47B45CD0FF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 79BEC353E27B0249D7C783B9 /* BarveilCore */;
+			targetProxy = E3F34FBE1BAEBA1A299B7B9C /* PBXContainerItemProxy */;
+		};
+		467B6C8FEA8C473D314230FD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F38793A90CB12175A3CEF654 /* BarveilUI */;
+			targetProxy = 2FA4830EB6118EC1642D6357 /* PBXContainerItemProxy */;
+		};
+		B503E3F786FC7C1BA184748E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 79BEC353E27B0249D7C783B9 /* BarveilCore */;
+			targetProxy = 6E5E9D1482C6C37A31088830 /* PBXContainerItemProxy */;
+		};
+		B76219374D8B6057A3B9A30C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F38793A90CB12175A3CEF654 /* BarveilUI */;
+			targetProxy = 902BC5A15E27BE5A56EFD109 /* PBXContainerItemProxy */;
+		};
+		DF84146610AFA6995506A417 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 79BEC353E27B0249D7C783B9 /* BarveilCore */;
+			targetProxy = C8B3DDE47041609E6EF99FC8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		11E9213FBB390B7D405D4029 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				DEFINES_MODULE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.barveil.BarveilUI;
+				PRODUCT_NAME = BarveilUI;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		345F445A38D95C9F743C6ECF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				DEFINES_MODULE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.barveil.BarveilCore;
+				PRODUCT_NAME = BarveilCore;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		437CCDF92D5E6CBDAD099462 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.barveil.tests;
+				PRODUCT_NAME = BarveilTests;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		4497E5FEBC955A79C949041F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				DEFINES_MODULE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.barveil.BarveilUI;
+				PRODUCT_NAME = BarveilUI;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		5A061B9B469D1708B2C25122 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Resources/Barveil.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.barveil.app;
+				PRODUCT_NAME = Barveil;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		5B882EC549228F4DBF3FFE97 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		63430C797B79DBD4D56265B0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Resources/Barveil.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.barveil.app;
+				PRODUCT_NAME = Barveil;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		791BC31A4D381ECF6D566C1B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		8935406747E51E31F16123AC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				DEFINES_MODULE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.barveil.BarveilCore;
+				PRODUCT_NAME = BarveilCore;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		A45FB7A60A150101FB54708C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.barveil.tests;
+				PRODUCT_NAME = BarveilTests;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		261DE52D122EFF5F676C745E /* Build configuration list for PBXNativeTarget "BarveilUI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				11E9213FBB390B7D405D4029 /* Debug */,
+				4497E5FEBC955A79C949041F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3707204EA3E3D08E499D67A1 /* Build configuration list for PBXNativeTarget "BarveilCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				345F445A38D95C9F743C6ECF /* Debug */,
+				8935406747E51E31F16123AC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		41231769D4E78A762D8370C4 /* Build configuration list for PBXNativeTarget "Barveil" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A061B9B469D1708B2C25122 /* Debug */,
+				63430C797B79DBD4D56265B0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		75662DE55A0D8665A3C8163A /* Build configuration list for PBXNativeTarget "BarveilTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				437CCDF92D5E6CBDAD099462 /* Debug */,
+				A45FB7A60A150101FB54708C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		ED38E270DA63F56A13C8DB0F /* Build configuration list for PBXProject "Barveil" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				791BC31A4D381ECF6D566C1B /* Debug */,
+				5B882EC549228F4DBF3FFE97 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = CFE9E9507E94229B5745AF2C /* Project object */;
+}

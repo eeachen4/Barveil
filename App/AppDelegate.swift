@@ -1,0 +1,89 @@
+import AppKit
+import BarveilCore
+import BarveilUI
+import Foundation
+import SwiftUI
+
+@MainActor
+public final class AppDelegate: NSObject, NSApplicationDelegate {
+    public private(set) var engine: (any MenuBarEngine)?
+    private var statusItem: NSStatusItem?
+    private var settingsWindow: NSWindow?
+    private var signalSources: [DispatchSourceSignal] = []
+
+    public func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        let routedEngine = EngineRouter.makeEngine(majorVersion: version.majorVersion)
+        self.engine = routedEngine
+
+        let permissions = PermissionManager.shared.snapshot()
+        print("[Barveil] Launch initialized")
+        print("[Barveil] macOS Version: \(version.majorVersion).\(version.minorVersion).\(version.patchVersion) (\(ProcessInfo.processInfo.operatingSystemVersionString))")
+        print("[Barveil] Active Engine: \(routedEngine.engineKind.description) (supportsFloatingBar=\(routedEngine.supportsFloatingBar))")
+        print("[Barveil] Permissions -> Accessibility: \(permissions.accessibility.rawValue), FullDiskAccess: \(permissions.fullDiskAccess.rawValue), ScreenRecording: \(permissions.screenRecording.rawValue)")
+
+        installSignalHandlers()
+        routedEngine.start()
+        setupPrimaryStatusItem()
+    }
+
+    public func applicationWillTerminate(_ notification: Notification) {
+        restoreAllOnExit()
+    }
+
+    public func restoreAllOnExit() {
+        engine?.restoreAllOnExit()
+    }
+
+    @objc
+    public func openSettingsWindow() {
+        if settingsWindow == nil {
+            let kind = engine?.engineKind ?? EngineRouter.engineKind()
+            let contentView = SettingsView(engineKind: kind)
+            let hostingController = NSHostingController(rootView: contentView)
+            let window = NSWindow(contentViewController: hostingController)
+            window.title = "Barveil Settings"
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.setContentSize(NSSize(width: 560, height: 380))
+            window.center()
+            window.isReleasedWhenClosed = false
+            self.settingsWindow = window
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func setupPrimaryStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = item.button {
+            button.image = NSImage(systemSymbolName: "line.3.horizontal.decrease.circle", accessibilityDescription: "Barveil")
+            button.image?.isTemplate = true
+            button.target = self
+            button.action = #selector(handleStatusItemClick(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.toolTip = "Barveil"
+        }
+        self.statusItem = item
+    }
+
+    @objc
+    private func handleStatusItemClick(_ sender: Any?) {
+        openSettingsWindow()
+    }
+
+    private func installSignalHandlers() {
+        for sig in [SIGTERM, SIGINT] {
+            signal(sig, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+            source.setEventHandler { [weak self] in
+                self?.restoreAllOnExit()
+                NSApp.terminate(nil)
+            }
+            source.resume()
+            signalSources.append(source)
+        }
+    }
+}
