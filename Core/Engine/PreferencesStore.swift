@@ -11,6 +11,9 @@ public struct BarveilPreferences: Codable, Equatable, Sendable {
     public var hotkey: HotkeyDescriptor
     public var itemSections: [String: MenuBarSection]
     public var proxyIcons: [ProxyIconConfig]
+    /// Historical whitelist of bundle identifiers observed with menu bar status items,
+    /// used when Legacy fallback runs without Accessibility permission.
+    public var knownMenuBarBundleIDs: [String]
 
     public init(
         launchAtLogin: Bool = false,
@@ -20,7 +23,8 @@ public struct BarveilPreferences: Codable, Equatable, Sendable {
         autoExpandOnExternalDisplay: Bool = true,
         hotkey: HotkeyDescriptor = .defaultToggle,
         itemSections: [String: MenuBarSection] = [:],
-        proxyIcons: [ProxyIconConfig] = []
+        proxyIcons: [ProxyIconConfig] = [],
+        knownMenuBarBundleIDs: [String] = []
     ) {
         self.launchAtLogin = launchAtLogin
         self.expandMode = expandMode
@@ -30,6 +34,7 @@ public struct BarveilPreferences: Codable, Equatable, Sendable {
         self.hotkey = hotkey
         self.itemSections = itemSections
         self.proxyIcons = proxyIcons
+        self.knownMenuBarBundleIDs = knownMenuBarBundleIDs
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -41,6 +46,7 @@ public struct BarveilPreferences: Codable, Equatable, Sendable {
         case hotkey
         case itemSections
         case proxyIcons
+        case knownMenuBarBundleIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -53,6 +59,7 @@ public struct BarveilPreferences: Codable, Equatable, Sendable {
         self.hotkey = try container.decodeIfPresent(HotkeyDescriptor.self, forKey: .hotkey) ?? .defaultToggle
         self.itemSections = try container.decodeIfPresent([String: MenuBarSection].self, forKey: .itemSections) ?? [:]
         self.proxyIcons = try container.decodeIfPresent([ProxyIconConfig].self, forKey: .proxyIcons) ?? []
+        self.knownMenuBarBundleIDs = try container.decodeIfPresent([String].self, forKey: .knownMenuBarBundleIDs) ?? []
     }
 }
 
@@ -96,6 +103,16 @@ public final class PreferencesStore: ObservableObject {
             preferences.itemSections.removeValue(forKey: bundleIdentifier)
         } else {
             preferences.itemSections[bundleIdentifier] = section
+        }
+    }
+
+    /// Merges newly observed menu bar app bundle identifiers into the persisted whitelist.
+    public func recordKnownMenuBarBundleIDs<S: Sequence>(_ bundleIDs: S) where S.Element == String {
+        let existing = Set(preferences.knownMenuBarBundleIDs)
+        let incoming = bundleIDs.filter { !$0.isEmpty && $0 != "com.apple.controlcenter" }
+        let merged = existing.union(incoming)
+        if merged != existing {
+            preferences.knownMenuBarBundleIDs = merged.sorted()
         }
     }
 

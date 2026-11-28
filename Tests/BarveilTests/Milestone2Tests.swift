@@ -96,4 +96,62 @@ final class Milestone2Tests: XCTestCase {
         let decoded = try JSONDecoder().decode(HotkeyDescriptor.self, from: encoded)
         XCTAssertEqual(decoded, hotkey)
     }
+
+    func testLegacyFallbackFilterUsesAXExtrasWhenTrustedAndPreservesSections() {
+        let candidates: [RunningAppCandidate] = [
+            RunningAppCandidate(pid: 10, bundleIdentifier: "com.barveil.app", appName: "Barveil", policy: .accessory),
+            RunningAppCandidate(pid: 11, bundleIdentifier: "com.apple.Safari", appName: "Safari", policy: .regular, bundlePath: "/Applications/Safari.app"),
+            RunningAppCandidate(pid: 12, bundleIdentifier: "com.raycast.macos", appName: "Raycast", policy: .accessory, bundlePath: "/Applications/Raycast.app"),
+            RunningAppCandidate(pid: 13, bundleIdentifier: "com.tinyspeck.slackmacgap", appName: "Slack", policy: .regular, bundlePath: "/Applications/Slack.app"),
+            RunningAppCandidate(pid: 14, bundleIdentifier: "com.apple.daemon", appName: "Daemon", policy: .accessory, bundlePath: "/System/Library/CoreServices/Daemon.app")
+        ]
+
+        // Only Raycast (pid 12) and Slack (pid 13) expose AXExtrasMenuBar children; Safari does not.
+        let items = LegacyMenuBarEngine.filterFallbackMenuBarApps(
+            candidates: candidates,
+            ownBundleID: "com.barveil.app",
+            isAccessibilityTrusted: true,
+            hasExtrasMenuBar: { pid in pid == 12 || pid == 13 },
+            knownMenuBarBundleIDs: ["com.apple.Safari"],
+            savedSections: [
+                "com.raycast.macos": .hidden,
+                "com.tinyspeck.slackmacgap": .alwaysHidden
+            ]
+        )
+
+        XCTAssertEqual(items.map(\.bundleIdentifier), ["com.raycast.macos", "com.tinyspeck.slackmacgap"])
+        XCTAssertEqual(items.first(where: { $0.bundleIdentifier == "com.raycast.macos" })?.section, .hidden)
+        XCTAssertEqual(items.first(where: { $0.bundleIdentifier == "com.tinyspeck.slackmacgap" })?.section, .alwaysHidden)
+    }
+
+    func testLegacyFallbackFilterUsesHistoricalWhitelistWithoutAXAndDoesNotDumpAllApps() {
+        let candidates: [RunningAppCandidate] = [
+            RunningAppCandidate(pid: 20, bundleIdentifier: "com.apple.Safari", appName: "Safari", policy: .regular),
+            RunningAppCandidate(pid: 21, bundleIdentifier: "com.apple.Notes", appName: "Notes", policy: .regular),
+            RunningAppCandidate(pid: 22, bundleIdentifier: "com.raycast.macos", appName: "Raycast", policy: .accessory),
+            RunningAppCandidate(pid: 23, bundleIdentifier: "com.linear.app", appName: "Linear", policy: .regular),
+            RunningAppCandidate(pid: 24, bundleIdentifier: "com.spotify.client", appName: "Spotify", policy: .regular)
+        ]
+
+        let items = LegacyMenuBarEngine.filterFallbackMenuBarApps(
+            candidates: candidates,
+            ownBundleID: "com.barveil.app",
+            isAccessibilityTrusted: false,
+            hasExtrasMenuBar: { _ in
+                XCTFail("Should not query AX when Accessibility is untrusted")
+                return false
+            },
+            knownMenuBarBundleIDs: ["com.raycast.macos"],
+            savedSections: ["com.linear.app": .hidden],
+            proxyTargetBundleIDs: ["com.spotify.client"]
+        )
+
+        XCTAssertEqual(
+            items.map(\.bundleIdentifier),
+            ["com.linear.app", "com.raycast.macos", "com.spotify.client"]
+        )
+        XCTAssertEqual(items.first(where: { $0.bundleIdentifier == "com.linear.app" })?.section, .hidden)
+        XCTAssertEqual(items.first(where: { $0.bundleIdentifier == "com.raycast.macos" })?.section, .visible)
+        XCTAssertEqual(items.first(where: { $0.bundleIdentifier == "com.spotify.client" })?.section, .visible)
+    }
 }

@@ -1,6 +1,50 @@
 import AppKit
+import ApplicationServices
 import Combine
 import Foundation
+
+/// Simplified activation policy used by `LegacyMenuBarEngine`'s fallback candidate filter.
+public enum FallbackAppPolicy: Equatable, Sendable {
+    case regular
+    case accessory
+    case other
+
+    public init(activationPolicy: NSApplication.ActivationPolicy) {
+        switch activationPolicy {
+        case .regular:
+            self = .regular
+        case .accessory:
+            self = .accessory
+        case .prohibited:
+            self = .other
+        @unknown default:
+            self = .other
+        }
+    }
+}
+
+/// Snapshot of a running application inspected during Legacy menu bar fallback scanning.
+public struct RunningAppCandidate: Equatable, Sendable {
+    public let pid: pid_t
+    public let bundleIdentifier: String
+    public let appName: String
+    public let policy: FallbackAppPolicy
+    public let bundlePath: String?
+
+    public init(
+        pid: pid_t,
+        bundleIdentifier: String,
+        appName: String,
+        policy: FallbackAppPolicy,
+        bundlePath: String? = nil
+    ) {
+        self.pid = pid
+        self.bundleIdentifier = bundleIdentifier
+        self.appName = appName
+        self.policy = policy
+        self.bundlePath = bundlePath
+    }
+}
 
 /// Menu bar management engine for macOS 14 through macOS 26.
 /// Uses dual `NSStatusItem` push-hiding (`toggleItem` + `separatorItem`),
@@ -59,6 +103,7 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
 
     private var toggleItem: NSStatusItem?
     private var separatorItem: NSStatusItem?
+    private let preferencesStore: PreferencesStore?
     private let hotkeyManager = GlobalHotkeyManager()
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
@@ -66,8 +111,12 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
     private var autoCollapseTask: Task<Void, Never>?
     private var isStarted: Bool = false
 
-    public init(stateMachine: LegacyHidingStateMachine = LegacyHidingStateMachine()) {
+    public init(
+        stateMachine: LegacyHidingStateMachine = LegacyHidingStateMachine(),
+        preferencesStore: PreferencesStore? = nil
+    ) {
         self.stateMachine = stateMachine
+        self.preferencesStore = preferencesStore
         self.isHidden = stateMachine.isHidden
         super.init()
     }
@@ -122,32 +171,127 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
 
         // On macOS 14-15, third-party status items expose their own app owner/bundleID.
         // On macOS 26+, Control Center proxies status items under com.apple.controlcenter;
-        // in that case, enumerate real running apps so Settings displays meaningful app names and icons.
+        // in that case, avoid dumping every running regular/accessory app into `.visible`.
+        // Prefer verifying `kAXExtrasMenuBarAttribute` via Accessibility, or filter against
+        // the historical known menu-bar whitelist while preserving saved section states.
         let nonControlCenterScanned = scanned.filter { $0.bundleIdentifier != "com.apple.controlcenter" }
         if !nonControlCenterScanned.isEmpty {
+            preferencesStore?.recordKnownMenuBarBundleIDs(nonControlCenterScanned.map(\.bundleIdentifier))
             return scanned
         }
 
         let ownBundleID = Bundle.main.bundleIdentifier ?? "com.barveil.app"
-        return NSWorkspace.shared.runningApplications
-            .filter { app in
-                guard let bundleID = app.bundleIdentifier, bundleID != ownBundleID else { return false }
-                guard app.activationPolicy == .accessory || app.activationPolicy == .regular else { return false }
-                // Exclude internal Apple background daemons/agents under /System/Library/ so Settings lists real user apps.
-                if let bundlePath = app.bundleURL?.path, bundlePath.hasPrefix("/System/Library/") {
-                    return false
-                }
-                return true
+        let candidates: [RunningAppCandidate] = NSWorkspace.shared.runningApplications.compactMap { app in
+            guard let bundleID = app.bundleIdentifier, !bundleID.isEmpty else { return nil }
+            return RunningAppCandidate(
+                pid: app.processIdentifier,
+                bundleIdentifier: bundleID,
+                appName: app.localizedName ?? bundleID,
+                policy: FallbackAppPolicy(activationPolicy: app.activationPolicy),
+                bundlePath: app.bundleURL?.path
+            )
+        }
+
+        let isAccessibilityTrusted = AXIsProcessTrusted()
+        let savedSections = preferencesStore?.preferences.itemSections ?? [:]
+        let knownBundleIDs = Set(preferencesStore?.preferences.knownMenuBarBundleIDs ?? [])
+        let proxyBundleIDs = Set(preferencesStore?.preferences.proxyIcons.map(\.targetBundleID) ?? [])
+
+        let filtered = Self.filterFallbackMenuBarApps(
+            candidates: candidates,
+            ownBundleID: ownBundleID,
+            isAccessibilityTrusted: isAccessibilityTrusted,
+            hasExtrasMenuBar: Self.hasExtrasMenuBarItems(pid:),
+            knownMenuBarBundleIDs: knownBundleIDs,
+            savedSections: savedSections,
+            proxyTargetBundleIDs: proxyBundleIDs
+        )
+
+        if isAccessibilityTrusted, !filtered.isEmpty {
+            preferencesStore?.recordKnownMenuBarBundleIDs(filtered.map(\.bundleIdentifier))
+        }
+
+        return filtered
+    }
+
+    /// Checks whether a running application currently exposes at least one child inside `kAXExtrasMenuBarAttribute`.
+    public static func hasExtrasMenuBarItems(pid: pid_t) -> Bool {
+        let appElement = AXUIElementCreateApplication(pid)
+        var extrasBarRef: CFTypeRef?
+        let barStatus = AXUIElementCopyAttributeValue(
+            appElement,
+            kAXExtrasMenuBarAttribute as CFString,
+            &extrasBarRef
+        )
+        guard barStatus == .success, let extrasBarRef else {
+            return false
+        }
+
+        let extrasBar = extrasBarRef as! AXUIElement
+        var childrenRef: CFTypeRef?
+        let childrenStatus = AXUIElementCopyAttributeValue(
+            extrasBar,
+            kAXChildrenAttribute as CFString,
+            &childrenRef
+        )
+        guard childrenStatus == .success,
+              let children = childrenRef as? [AXUIElement] else {
+            return false
+        }
+        return !children.isEmpty
+    }
+
+    /// Pure, unit-testable fallback filter used when `MenuBarWindowScanner` returns no non-ControlCenter windows.
+    /// - When Accessibility is trusted: keeps apps confirmed to have `kAXExtrasMenuBarAttribute` children
+    ///   (falling back to the historical whitelist only if zero apps expose AX extras, e.g. remote-proxied items).
+    /// - When Accessibility is unavailable: filters strictly against the historical menu-bar whitelist
+    ///   (`knownMenuBarBundleIDs ∪ savedSections.keys ∪ proxyTargetBundleIDs`) instead of dumping all running apps.
+    /// - Always preserves each app's saved `.visible`/`.hidden`/`.alwaysHidden` section.
+    public nonisolated static func filterFallbackMenuBarApps(
+        candidates: [RunningAppCandidate],
+        ownBundleID: String,
+        isAccessibilityTrusted: Bool,
+        hasExtrasMenuBar: (pid_t) -> Bool,
+        knownMenuBarBundleIDs: Set<String>,
+        savedSections: [String: MenuBarSection],
+        proxyTargetBundleIDs: Set<String> = []
+    ) -> [MenuBarItem] {
+        var seenBundleIDs: Set<String> = []
+        let eligible: [RunningAppCandidate] = candidates.filter { app in
+            guard !app.bundleIdentifier.isEmpty, app.bundleIdentifier != ownBundleID else { return false }
+            guard app.policy == .accessory || app.policy == .regular else { return false }
+            if let bundlePath = app.bundlePath, bundlePath.hasPrefix("/System/Library/") {
+                return false
             }
+            return seenBundleIDs.insert(app.bundleIdentifier).inserted
+        }
+
+        let historicalWhitelist = knownMenuBarBundleIDs
+            .union(savedSections.keys)
+            .union(proxyTargetBundleIDs)
+
+        let selected: [RunningAppCandidate]
+        if isAccessibilityTrusted {
+            let axConfirmed = eligible.filter { hasExtrasMenuBar($0.pid) }
+            if !axConfirmed.isEmpty {
+                selected = axConfirmed
+            } else {
+                selected = eligible.filter { historicalWhitelist.contains($0.bundleIdentifier) }
+            }
+        } else {
+            selected = eligible.filter { historicalWhitelist.contains($0.bundleIdentifier) }
+        }
+
+        return selected
             .map { app in
                 MenuBarItem(
-                    id: app.bundleIdentifier ?? "pid:\(app.processIdentifier)",
-                    bundleIdentifier: app.bundleIdentifier ?? "",
-                    appName: app.localizedName ?? "Unknown",
-                    section: .visible,
+                    id: app.bundleIdentifier,
+                    bundleIdentifier: app.bundleIdentifier,
+                    appName: app.appName,
+                    section: savedSections[app.bundleIdentifier] ?? .visible,
                     windowID: nil,
                     frame: .zero,
-                    pid: app.processIdentifier
+                    pid: app.pid
                 )
             }
             .sorted { $0.appName.localizedCaseInsensitiveCompare($1.appName) == .orderedAscending }

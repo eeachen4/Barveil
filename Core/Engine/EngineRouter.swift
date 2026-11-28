@@ -34,7 +34,7 @@ public enum EngineRouter {
                 autoCollapseDelay: prefs.autoCollapseDelay,
                 autoExpandOnExternalDisplay: prefs.autoExpandOnExternalDisplay
             )
-            let engine = LegacyMenuBarEngine(stateMachine: stateMachine)
+            let engine = LegacyMenuBarEngine(stateMachine: stateMachine, preferencesStore: store)
             engine.expandMode = prefs.expandMode
             engine.hotkeyDescriptor = prefs.hotkey
             return engine
