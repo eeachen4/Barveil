@@ -9,7 +9,45 @@ English | [简体中文](README_CN.md)
 
 Native macOS menu bar icon manager (`com.barveil.app`) built with **Swift + AppKit + SwiftUI** (macOS 14.0+).
 
+<p align="center">
+  <img src="docs/images/social-preview.png" alt="Barveil — Native macOS Menu Bar Icon Manager" width="860" />
+</p>
+
 Barveil hides and organizes menu bar icons with a dual-engine architecture (macOS 14–26 & macOS 27+), provides an Ice Bar-style frosted floating bar preview for notched Macs, and lets you replace third-party menu bar icons with custom SF Symbols or PNG/SVG proxy icons — **without requiring Screen Recording permission for core functionality**.
+
+---
+
+## Screenshots
+
+| Collapsed Menu Bar | Frosted Floating Bar (16 Hidden Icons Captured Live) |
+| --- | --- |
+| ![Collapsed Menu Bar](docs/images/menubar-collapsed.png) | ![Floating Bar Preview](docs/images/floating-bar.png) |
+
+| Custom Proxy Icon (`18×18 pt` Monochrome) | Native Settings (`NavigationSplitView`) |
+| --- | --- |
+| ![Proxy Icon in Menu Bar](docs/images/menubar-proxy-icon.png) | ![Barveil Settings](docs/images/settings-general.png) |
+
+<details>
+<summary>More Settings Screenshots (Custom Icons & Permissions)</summary>
+
+| Custom Proxy Icons | Real-time Permissions Center |
+| --- | --- |
+| ![Custom Icons](docs/images/settings-custom-icons.png) | ![Permissions](docs/images/settings-permissions.png) |
+
+</details>
+
+---
+
+## Why Barveil?
+
+| Capability | Barveil | Typical Menu Bar Managers |
+| --- | --- | --- |
+| **Core Hiding Without Screen Recording** | ✅ Zero Screen Recording required | Often requires Screen Recording up front |
+| **Persistent Background `SCStream`** | ✅ Never used (one-shot `SCScreenshotManager` on open, cleared on close) | Some tools keep continuous capture streams |
+| **Dual-Engine Architecture** | ✅ `Legacy` (macOS 14–26) + `Modern` (macOS 27+ `MenuBarAgent` ready) | Usually single-strategy |
+| **Custom Third-Party Proxy Icons** | ✅ Built-in SF Symbol & `18×18 pt` PNG/SVG proxy engine | Rare or requires paid add-ons |
+| **Safe Exit & Rollback Guarantee** | ✅ `applicationWillTerminate` + `SIGTERM`/`SIGINT` + `backup.json` | Varies |
+| **Distribution & License** | ✅ Universal Binary (`arm64 + x86_64`), Homebrew Cask, MIT Open Source | Mixed / closed source |
 
 ---
 
@@ -179,6 +217,14 @@ Barveil is distributed outside the Mac App Store (`com.apple.security.app-sandbo
    ```
 3. **Emergency Restore**: Quitting Barveil (`⌘Q`, `SIGTERM`, or `SIGINT`) automatically restores the separator width (Legacy) or reverts `~/Library/Application Support/Barveil/backup.json` (Modern).
 4. **SMAppService Login Item**: `Launch Barveil at Login` requires running from a bundled `Barveil.app` (built via Xcode or `scripts/build_release.sh`), not the bare `.build/debug/Barveil` binary.
+
+---
+
+## Roadmap
+
+- [x] **v0.1.0 (Pre-release)**: Dual-engine routing (`Legacy` & `Modern`), separator push-hiding, Floating Bar one-shot Retina preview, Proxy Icon engine, native SwiftUI Settings, native AppIcon, Universal Binary DMG, Homebrew Cask (`eeachen4/tap/barveil`).
+- [ ] **v0.2.0**: Custom shortcut recorder, Legacy dual-separator (`Always Hidden` section), in-app English/Chinese localization (`Localizable.xcstrings`), preferences import/export.
+- [ ] **v1.0.0**: Sparkle in-app auto-updates, Apple Developer ID code signing & notarization, macOS 27 live `MenuBarAgent` validation.
 
 ---
 

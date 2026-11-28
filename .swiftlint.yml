@@ -1,0 +1,38 @@
+included:
+  - App
+  - Core
+  - UI
+  - Tests
+
+excluded:
+  - .build
+  - build
+  - dist
+  - DerivedData
+  - Barveil.xcodeproj
+
+disabled_rules:
+  - line_length
+  - trailing_comma
+  - identifier_name
+  - type_body_length
+  - file_length
+  - function_body_length
+  - cyclomatic_complexity
+  - nesting
+  - force_cast
+
+opt_in_rules:
+  - empty_count
+  - explicit_init
+  - fatal_error_message
+  - first_where
+  - modifier_order
+  - redundant_nil_coalescing
+  - sorted_imports
+  - vertical_whitespace_closing_braces
+
+analyzer_rules:
+  - unused_import
+
+reporter: "github-actions-logging"

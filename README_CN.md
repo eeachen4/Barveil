@@ -9,7 +9,45 @@
 
 原生 macOS 状态栏图标管理工具（`com.barveil.app`），基于 **Swift + AppKit + SwiftUI** 开发，最低支持 **macOS 14.0**。
 
+<p align="center">
+  <img src="docs/images/social-preview.png" alt="Barveil — 原生 macOS 状态栏图标管理工具" width="860" />
+</p>
+
 Barveil 采用面向新旧系统的双引擎架构（macOS 14–26 与 macOS 27+），支持一键隐藏/收起状态栏图标、刘海屏 Ice Bar 风格毛玻璃悬浮副栏预览，以及通过代理图标自定义替换第三方应用状态栏 Icon——**核心隐藏与代理图标功能无需授予“屏幕录制”权限即可完整运行**。
+
+---
+
+## 实机效果截图
+
+| 收起后的极简状态栏 | 毛玻璃悬浮副栏（单次高清捕获 16 枚隐藏图标） |
+| --- | --- |
+| ![收起状态栏](docs/images/menubar-collapsed.png) | ![悬浮副栏预览](docs/images/floating-bar.png) |
+
+| 自定义代理图标（`18×18 pt` 模板色自适应） | 原生设置界面（`NavigationSplitView`） |
+| --- | --- |
+| ![代理图标效果](docs/images/menubar-proxy-icon.png) | ![设置界面](docs/images/settings-general.png) |
+
+<details>
+<summary>查看更多设置界面截图（自定义图标 & 权限中心）</summary>
+
+| 自定义代理图标管理 | 实时权限中心 |
+| --- | --- |
+| ![自定义图标](docs/images/settings-custom-icons.png) | ![权限中心](docs/images/settings-permissions.png) |
+
+</details>
+
+---
+
+## 为什么选择 Barveil？
+
+| 能力维度 | Barveil | 常见状态栏工具 |
+| --- | --- | --- |
+| **零录屏强依赖** | ✅ 核心隐藏与代理图标无需“屏幕录制”权限 | 往往首次启动即要求录屏权限 |
+| **杜绝常驻 `SCStream` 轮询** | ✅ 仅副栏打开瞬间单次并发抓图，关闭即释放缓存 | 部分工具长期占用抓屏流 |
+| **版本双引擎架构** | ✅ `Legacy`（macOS 14–26）+ `Modern`（macOS 27+ `MenuBarAgent` 就绪） | 多为单一实现 |
+| **第三方状态栏换 Icon** | ✅ 内置 SF Symbol / `18×18 pt` PNG & SVG 代理图标引擎 | 较少支持或需付费扩展 |
+| **退出防丢失保障** | ✅ `applicationWillTerminate` + `SIGTERM`/`SIGINT` + `backup.json` 回滚 | 实现不一 |
+| **分发与协议** | ✅ Universal Binary（`arm64 + x86_64`）、Homebrew 一键安装、MIT 开源 | 部分闭源或收费 |
 
 ---
 
@@ -178,6 +216,14 @@ Barveil 采用独立站外分发架构（`com.apple.security.app-sandbox = false
    ```
 3. **退出自动恢复**：正常退出或收到 `SIGTERM`/`SIGINT` 时会自动复位分隔符宽度（Legacy）或按 `backup.json` 回滚（Modern）。
 4. **开机自启（`SMAppService`）**：需运行完整打包的 `Barveil.app`（Xcode 或 `scripts/build_release.sh` 构建），裸命令行二进制不支持注册登录项。
+
+---
+
+## 路线图（Roadmap）
+
+- [x] **v0.1.0（Pre-release）**：双引擎自动路由、分隔符推挤隐藏、悬浮副栏单次高清预览、代理图标引擎、原生 SwiftUI 设置界面、原生 AppIcon、Universal Binary DMG 与 Homebrew Cask（`eeachen4/tap/barveil`）。
+- [ ] **v0.2.0**：自定义快捷键录制器、Legacy 模式双分隔符（独立 `Always Hidden` 区域）、App 内中英文双语本地化（`Localizable.xcstrings`）、配置导入/导出。
+- [ ] **v1.0.0**：集成 Sparkle 应用内自动更新、Apple Developer ID 签名与公证、macOS 27 真机 `MenuBarAgent` 全面实测验证。
 
 ---
 

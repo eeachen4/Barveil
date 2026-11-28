@@ -134,7 +134,12 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
         return NSWorkspace.shared.runningApplications
             .filter { app in
                 guard let bundleID = app.bundleIdentifier, bundleID != ownBundleID else { return false }
-                return app.activationPolicy == .accessory || app.activationPolicy == .regular
+                guard app.activationPolicy == .accessory || app.activationPolicy == .regular else { return false }
+                // Exclude internal Apple background daemons/agents under /System/Library/ so Settings lists real user apps.
+                if let bundlePath = app.bundleURL?.path, bundlePath.hasPrefix("/System/Library/") {
+                    return false
+                }
+                return true
             }
             .map { app in
                 MenuBarItem(
