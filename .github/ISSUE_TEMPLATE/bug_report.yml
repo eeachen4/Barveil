@@ -1,0 +1,63 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Barveil
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please fill in the environment details below so we can reproduce and fix the issue quickly.
+  - type: input
+    id: macos_version
+    attributes:
+      label: macOS Version
+      description: Output of `sw_vers` or About This Mac
+      placeholder: e.g. macOS 15.3 (24D60) or macOS 26.7.1
+    validations:
+      required: true
+  - type: dropdown
+    id: active_engine
+    attributes:
+      label: Active Barveil Engine
+      description: Shown at the top of Settings → Menu Bar Items
+      options:
+        - Legacy (macOS 14-26)
+        - Modern (macOS 27+)
+        - Not sure
+    validations:
+      required: true
+  - type: checkboxes
+    id: permissions
+    attributes:
+      label: Permissions Granted
+      options:
+        - label: Accessibility
+        - label: Full Disk Access
+        - label: Screen Recording (Optional)
+  - type: input
+    id: display_setup
+    attributes:
+      label: Display Setup
+      placeholder: e.g. MacBook Pro 14" (notched) + 4K external monitor
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open Barveil...
+        2. Click / press ⌃⌥H...
+        3. Observe...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Expected vs Actual Behavior
+      placeholder: Describe what you expected to happen and what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console Logs / Screenshots
+      description: Optional output from Xcode console or Console.app filtered by `[Barveil]`.

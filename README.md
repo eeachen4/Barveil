@@ -1,5 +1,10 @@
 # Barveil
 
+[![CI](https://github.com/eeachen4/Barveil/actions/workflows/ci.yml/badge.svg)](https://github.com/eeachen4/Barveil/actions/workflows/ci.yml)
+[![Platform](https://img.shields.io/badge/macOS-14.0%2B-blue.svg)](https://www.apple.com/macos/)
+[![Swift](https://img.shields.io/badge/Swift-5.10%2B-orange.svg)](https://swift.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 Native macOS menu bar icon manager (`com.barveil.app`) built with **Swift + AppKit + SwiftUI** (macOS 14.0+).
 
 Barveil hides and organizes menu bar icons with a dual-engine architecture (macOS 14–26 & macOS 27+), provides an Ice Bar-style frosted floating bar preview for notched Macs, and lets you replace third-party menu bar icons with custom SF Symbols or PNG/SVG proxy icons — **without requiring Screen Recording permission for core functionality**.
@@ -153,3 +158,18 @@ Barveil is distributed outside the Mac App Store (`com.apple.security.app-sandbo
    ```
 3. **Emergency Restore**: Quitting Barveil (`⌘Q`, `SIGTERM`, or `SIGINT`) automatically restores the separator width (Legacy) or reverts `~/Library/Application Support/Barveil/backup.json` (Modern).
 4. **SMAppService Login Item**: `Launch Barveil at Login` requires running from a bundled `Barveil.app` (built via Xcode or `scripts/build_release.sh`), not the bare `.build/debug/Barveil` binary.
+
+---
+
+## Contributing, AI Agents & Community
+
+- **Contributing Guide**: See [CONTRIBUTING.md](CONTRIBUTING.md) for local workflow, Conventional Commits, and PR checklist.
+- **AI Coding Agents**: See [AGENTS.md](AGENTS.md) for architecture invariants, module boundaries, and verification commands.
+- **Changelog**: See [CHANGELOG.md](CHANGELOG.md) for release history.
+- **Security**: See [SECURITY.md](SECURITY.md) for privacy guarantees and vulnerability reporting.
+- **Code of Conduct**: Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## License
+
+Barveil is released under the [MIT License](LICENSE).
+

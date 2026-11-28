@@ -1,0 +1,36 @@
+name: Feature Request
+description: Suggest a new feature or enhancement for Barveil
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What menu bar workflow or limitation are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this working in Barveil.
+    validations:
+      required: true
+  - type: dropdown
+    id: target_scope
+    attributes:
+      label: Affected Area
+      options:
+        - Legacy Engine (macOS 14-26)
+        - Modern Engine (macOS 27+)
+        - Floating Bar Preview
+        - Proxy / Custom Icons
+        - Settings UI
+        - Build / Packaging
+        - General / Cross-Engine
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Optional notes on workarounds or other designs you considered.

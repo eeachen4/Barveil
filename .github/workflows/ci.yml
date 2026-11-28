@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: macOS Build & Test
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Verify architecture & security invariants
+        run: |
+          bash -n scripts/build_release.sh
+          if grep -rn "SCStream(" Core UI App; then
+            echo "ERROR: Persistent SCStream usage is forbidden by project policy."
+            exit 1
+          fi
+          plutil -lint Resources/Info.plist Resources/Barveil.entitlements
+          plutil -p Resources/Info.plist | grep -q '"LSUIElement" => true'
+          plutil -p Resources/Barveil.entitlements | grep -q '"com.apple.security.app-sandbox" => false'
+
+      - name: SwiftPM build
+        run: swift build
+
+      - name: SwiftPM unit tests
+        run: swift test
+
+      - name: Build Universal Binary Release (arm64 + x86_64)
+        run: |
+          xcodebuild \
+            -project Barveil.xcodeproj \
+            -scheme Barveil \
+            -configuration Release \
+            -derivedDataPath build/ci-dd \
+            ARCHS="arm64 x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          lipo -info build/ci-dd/Build/Products/Release/Barveil.app/Contents/MacOS/Barveil
+          plutil -p build/ci-dd/Build/Products/Release/Barveil.app/Contents/Info.plist | grep -q '"CFBundleIdentifier" => "com.barveil.app"'
