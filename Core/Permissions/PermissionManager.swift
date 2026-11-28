@@ -89,14 +89,26 @@ public struct PermissionSnapshot: Equatable, Sendable {
     }
 }
 
+/// Result of a single read-only path open probe used by `PermissionManager.checkFullDiskAccess()`.
+public enum PathAccessProbeResult: Equatable, Sendable {
+    case readable
+    case permissionDenied
+    case notFound
+}
+
 /// Centralized, non-intrusive permission status checker and System Settings deep-link helper.
-public final class PermissionManager: @unchecked Sendable {
+public final class PermissionManager: Sendable {
     public static let shared = PermissionManager()
 
-    private let homeDirectoryProvider: () -> String
+    private let homeDirectoryProvider: @Sendable () -> String
+    private let pathProbe: @Sendable (String) -> PathAccessProbeResult
 
-    public init(homeDirectoryProvider: @escaping () -> String = { NSHomeDirectory() }) {
+    public init(
+        homeDirectoryProvider: @escaping @Sendable () -> String = { NSHomeDirectory() },
+        pathProbe: @escaping @Sendable (String) -> PathAccessProbeResult = { PermissionManager.defaultReadOnlyProbe(at: $0) }
+    ) {
         self.homeDirectoryProvider = homeDirectoryProvider
+        self.pathProbe = pathProbe
     }
 
     /// Checks Accessibility trust without triggering a system prompt.
@@ -123,27 +135,67 @@ public final class PermissionManager: @unchecked Sendable {
         CGRequestScreenCaptureAccess()
     }
 
+    /// Returns the ordered list of primary Full Disk Access probe paths for the given home directory.
+    /// Prioritizes `/Library/Application Support/com.apple.TCC/TCC.db` and `~/Library/Preferences/com.apple.controlcenter.plist`
+    /// so fresh macOS installations without Safari bookmarks never misclassify as `.unknown`.
+    public static func fullDiskAccessProbePaths(homeDirectory: String) -> [String] {
+        [
+            "/Library/Application Support/com.apple.TCC/TCC.db",
+            "\(homeDirectory)/Library/Application Support/com.apple.TCC/TCC.db",
+            "\(homeDirectory)/Library/Preferences/com.apple.controlcenter.plist",
+            "\(homeDirectory)/Library/Preferences/com.apple.TimeMachine.plist",
+            "\(homeDirectory)/Library/Safari/Bookmarks.plist"
+        ]
+    }
+
     /// Probes Full Disk Access status non-destructively using read-only open checks on TCC-protected paths.
     public func checkFullDiskAccess() -> PermissionStatus {
         let home = homeDirectoryProvider()
-        let probePaths = [
-            "\(home)/Library/Application Support/com.apple.TCC/TCC.db",
-            "/Library/Application Support/com.apple.TCC/TCC.db",
-            "\(home)/Library/Safari/Bookmarks.plist",
-            "\(home)/Library/Containers/com.apple.Safari/Data/Library/Safari/Bookmarks.plist",
-            "\(home)/Library/Preferences/com.apple.TimeMachine.plist"
-        ]
+        let systemTCCPath = "/Library/Application Support/com.apple.TCC/TCC.db"
+        let userTCCPath = "\(home)/Library/Application Support/com.apple.TCC/TCC.db"
+        let controlCenterPath = "\(home)/Library/Preferences/com.apple.controlcenter.plist"
 
-        var sawDenied = false
-        for path in probePaths {
-            let fd = open(path, O_RDONLY)
-            if fd >= 0 {
-                close(fd)
+        // Check system/user TCC databases first: if explicitly denied, Full Disk Access is definitely not granted
+        // (avoids false positives on macOS 14-26 where com.apple.controlcenter.plist may be readable without FDA).
+        var tccReadable = false
+        for tccPath in [systemTCCPath, userTCCPath] {
+            switch pathProbe(tccPath) {
+            case .permissionDenied:
+                return .denied
+            case .readable:
+                tccReadable = true
+            case .notFound:
+                continue
+            }
+        }
+
+        // Verify Control Center plist accessibility as primary functional target.
+        switch pathProbe(controlCenterPath) {
+        case .permissionDenied:
+            return .denied
+        case .readable:
+            return .granted
+        case .notFound:
+            if tccReadable {
                 return .granted
             }
-            let code = errno
-            if code == EPERM || code == EACCES {
+        }
+
+        // Secondary fallbacks for environments where primary files are absent.
+        let fallbackPaths = [
+            "\(home)/Library/Preferences/com.apple.TimeMachine.plist",
+            "\(home)/Library/Safari/Bookmarks.plist",
+            "\(home)/Library/Containers/com.apple.Safari/Data/Library/Safari/Bookmarks.plist"
+        ]
+        var sawDenied = false
+        for path in fallbackPaths {
+            switch pathProbe(path) {
+            case .readable:
+                return .granted
+            case .permissionDenied:
                 sawDenied = true
+            case .notFound:
+                continue
             }
         }
         return sawDenied ? .denied : .unknown
@@ -175,5 +227,18 @@ public final class PermissionManager: @unchecked Sendable {
     @discardableResult
     public func openSystemSettings(for kind: PermissionKind) -> Bool {
         NSWorkspace.shared.open(kind.systemSettingsURL)
+    }
+
+    public static func defaultReadOnlyProbe(at path: String) -> PathAccessProbeResult {
+        let fd = open(path, O_RDONLY)
+        if fd >= 0 {
+            close(fd)
+            return .readable
+        }
+        let code = errno
+        if code == EPERM || code == EACCES {
+            return .permissionDenied
+        }
+        return .notFound
     }
 }

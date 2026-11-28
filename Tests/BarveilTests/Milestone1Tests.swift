@@ -59,4 +59,60 @@ final class Milestone1Tests: XCTestCase {
         XCTAssertFalse(PermissionKind.accessibility.isOptionalEnhancement)
         XCTAssertFalse(PermissionKind.fullDiskAccess.isOptionalEnhancement)
     }
+
+    func testFullDiskAccessProbePathsPrioritizeTCCAndControlCenterPlist() {
+        let paths = PermissionManager.fullDiskAccessProbePaths(homeDirectory: "/Users/tester")
+        XCTAssertTrue(paths.contains("/Library/Application Support/com.apple.TCC/TCC.db"))
+        XCTAssertTrue(paths.contains("/Users/tester/Library/Preferences/com.apple.controlcenter.plist"))
+    }
+
+    func testCheckFullDiskAccessDistinguishesGrantedDeniedAndUnknown() {
+        let grantedManager = PermissionManager(
+            homeDirectoryProvider: { "/Users/tester" },
+            pathProbe: { path in
+                if path == "/Library/Application Support/com.apple.TCC/TCC.db" {
+                    return .readable
+                }
+                if path.hasSuffix("com.apple.controlcenter.plist") {
+                    return .readable
+                }
+                return .notFound
+            }
+        )
+        XCTAssertEqual(grantedManager.checkFullDiskAccess(), .granted)
+
+        // Fresh macOS without Safari bookmarks: TCC.db denied must report `.denied`, not `.unknown`.
+        let deniedFreshInstallManager = PermissionManager(
+            homeDirectoryProvider: { "/Users/tester" },
+            pathProbe: { path in
+                if path == "/Library/Application Support/com.apple.TCC/TCC.db" {
+                    return .permissionDenied
+                }
+                if path.hasSuffix("com.apple.controlcenter.plist") {
+                    return .readable
+                }
+                return .notFound
+            }
+        )
+        XCTAssertEqual(deniedFreshInstallManager.checkFullDiskAccess(), .denied)
+
+        // Control Center plist alone readable when TCC.db is absent (e.g., non-standard environment) reports `.granted`.
+        let controlCenterOnlyGranted = PermissionManager(
+            homeDirectoryProvider: { "/Users/tester" },
+            pathProbe: { path in
+                if path.hasSuffix("com.apple.controlcenter.plist") {
+                    return .readable
+                }
+                return .notFound
+            }
+        )
+        XCTAssertEqual(controlCenterOnlyGranted.checkFullDiskAccess(), .granted)
+
+        // All probe paths missing -> `.unknown`.
+        let unknownManager = PermissionManager(
+            homeDirectoryProvider: { "/Users/tester" },
+            pathProbe: { _ in .notFound }
+        )
+        XCTAssertEqual(unknownManager.checkFullDiskAccess(), .unknown)
+    }
 }
