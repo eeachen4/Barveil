@@ -1,5 +1,6 @@
 import Carbon
 import Foundation
+import os
 import XCTest
 @testable import BarveilCore
 
@@ -19,13 +20,13 @@ final class Milestone3Tests: XCTestCase {
     }
 
     func testControlCenterStoreThrowsPermissionRequiredWithoutFullDiskAccess() throws {
-        let plistURL = tempDir.appendingPathComponent("com.apple.controlcenter.plist")
         let backupURL = tempDir.appendingPathComponent("backup.json")
+        let backend = InMemoryControlCenterPreferencesBackend()
 
         let store = ControlCenterConfigStore(
-            plistURL: plistURL,
             backupURL: backupURL,
             isDryRun: false,
+            backend: backend,
             fullDiskAccessProvider: { .denied },
             notifySystemChange: {}
         )
@@ -38,23 +39,23 @@ final class Milestone3Tests: XCTestCase {
             XCTAssertEqual(error as? MenuBarEngineError, .permissionRequired(.fullDiskAccess))
         }
 
-        XCTAssertFalse(FileManager.default.fileExists(atPath: plistURL.path))
+        XCTAssertTrue(backend.snapshotEntries().isEmpty)
+        XCTAssertEqual(backend.synchronizeCount, 0)
         XCTAssertFalse(FileManager.default.fileExists(atPath: backupURL.path))
     }
 
-    func testControlCenterStoreDryRunDoesNotModifyDisk() throws {
-        let plistURL = tempDir.appendingPathComponent("com.apple.controlcenter.plist")
+    func testControlCenterStoreDryRunDoesNotModifyBackendOrDisk() throws {
         let backupURL = tempDir.appendingPathComponent("backup.json")
-        let initial: [String: Any] = [
-            ControlCenterConfigStore.plistKey(for: "com.example.alpha"): true
-        ]
-        let initialData = try PropertyListSerialization.data(fromPropertyList: initial, format: .binary, options: 0)
-        try initialData.write(to: plistURL)
+        let alphaKey = ControlCenterConfigStore.plistKey(for: "com.example.alpha")
+        let betaKey = ControlCenterConfigStore.plistKey(for: "com.example.beta")
+        let backend = InMemoryControlCenterPreferencesBackend(
+            initialEntries: [alphaKey: true]
+        )
 
         let store = ControlCenterConfigStore(
-            plistURL: plistURL,
             backupURL: backupURL,
             isDryRun: true,
+            backend: backend,
             fullDiskAccessProvider: { .granted },
             notifySystemChange: {}
         )
@@ -63,56 +64,61 @@ final class Milestone3Tests: XCTestCase {
         XCTAssertTrue(hideResult.isDryRun)
         XCTAssertFalse(hideResult.didWriteToDisk)
         XCTAssertEqual(hideResult.affectedKeys.count, 2)
+        XCTAssertEqual(hideResult.backupSnapshot?.originalEntries[alphaKey], .present(true))
+        XCTAssertEqual(hideResult.backupSnapshot?.originalEntries[betaKey], .absent)
+
+        // Second dry-run hide preserves original entries and never touches backend or backup.json.
+        let secondHide = try store.setVisibility(false, for: ["com.example.alpha", "com.example.gamma"])
+        XCTAssertEqual(secondHide.backupSnapshot?.originalEntries[alphaKey], .present(true))
+        XCTAssertEqual(secondHide.backupSnapshot?.originalEntries[betaKey], .absent)
         XCTAssertEqual(
-            hideResult.backupSnapshot?.originalEntries[ControlCenterConfigStore.plistKey(for: "com.example.alpha")],
-            .present(true)
-        )
-        XCTAssertEqual(
-            hideResult.backupSnapshot?.originalEntries[ControlCenterConfigStore.plistKey(for: "com.example.beta")],
+            secondHide.backupSnapshot?.originalEntries[ControlCenterConfigStore.plistKey(for: "com.example.gamma")],
             .absent
         )
-
-        // Disk plist must remain untouched, and backup.json should not be created in dry-run.
-        let diskDataAfter = try Data(contentsOf: plistURL)
-        XCTAssertEqual(diskDataAfter, initialData)
+        XCTAssertEqual(backend.snapshotEntries(), [alphaKey: true])
+        XCTAssertEqual(backend.synchronizeCount, 0)
         XCTAssertFalse(FileManager.default.fileExists(atPath: backupURL.path))
 
-        let restoreResult = try store.restoreFromBackup()
-        XCTAssertTrue(restoreResult.isDryRun)
-        XCTAssertFalse(restoreResult.didWriteToDisk)
-        XCTAssertEqual(restoreResult.affectedKeys.count, 2)
-        XCTAssertNil(restoreResult.backupSnapshot)
+        // Partial dry-run rollback keeps excluded item in backup snapshot.
+        let partialRestore = try store.restoreFromBackup(excluding: ["com.example.beta"])
+        XCTAssertTrue(partialRestore.isDryRun)
+        XCTAssertEqual(partialRestore.affectedKeys.count, 2)
+        XCTAssertEqual(partialRestore.backupSnapshot?.originalEntries.keys.sorted(), [betaKey])
+
+        // Full dry-run rollback empties backup snapshot cleanly.
+        let finalRestore = try store.restoreFromBackup()
+        XCTAssertTrue(finalRestore.isDryRun)
+        XCTAssertFalse(finalRestore.didWriteToDisk)
+        XCTAssertEqual(finalRestore.affectedKeys, [betaKey])
+        XCTAssertNil(finalRestore.backupSnapshot)
     }
 
-    func testControlCenterStoreBackupAndExactRollback() throws {
-        let plistURL = tempDir.appendingPathComponent("com.apple.controlcenter.plist")
+    func testControlCenterStoreBackupAndExactRollbackViaCFPreferencesBackend() throws {
         let backupURL = tempDir.appendingPathComponent("backup.json")
-
         let alphaKey = ControlCenterConfigStore.plistKey(for: "com.example.alpha")
         let betaKey = ControlCenterConfigStore.plistKey(for: "com.example.beta")
         let unrelatedKey = "UnrelatedSetting"
 
-        let initial: [String: Any] = [
-            alphaKey: true,
-            unrelatedKey: "keep-me"
-        ]
-        let initialData = try PropertyListSerialization.data(fromPropertyList: initial, format: .binary, options: 0)
-        try initialData.write(to: plistURL)
+        let backend = InMemoryControlCenterPreferencesBackend(
+            initialEntries: [alphaKey: true],
+            otherEntries: [unrelatedKey: "keep-me"]
+        )
 
-        var notifications = 0
+        let notificationCounter = OSAllocatedUnfairLock(initialState: 0)
         let store = ControlCenterConfigStore(
-            plistURL: plistURL,
             backupURL: backupURL,
             isDryRun: false,
+            backend: backend,
             fullDiskAccessProvider: { .granted },
-            notifySystemChange: { notifications += 1 }
+            notifySystemChange: { notificationCounter.withLock { $0 += 1 } }
         )
 
         // First hide: alpha existed (true), beta was absent.
         let hideResult = try store.setVisibility(false, for: ["com.example.alpha", "com.example.beta"])
         XCTAssertTrue(hideResult.didWriteToDisk)
         XCTAssertTrue(FileManager.default.fileExists(atPath: backupURL.path))
-        XCTAssertEqual(notifications, 1)
+        XCTAssertEqual(backend.synchronizeCount, 1)
+        XCTAssertEqual(notificationCounter.withLock { $0 }, 1)
 
         let afterHide = try store.readConfiguredVisibility()
         XCTAssertEqual(afterHide["com.example.alpha"], false)
@@ -129,13 +135,55 @@ final class Milestone3Tests: XCTestCase {
         XCTAssertTrue(restoreResult.didWriteToDisk)
         XCTAssertFalse(FileManager.default.fileExists(atPath: backupURL.path))
 
-        let rawRestoredData = try Data(contentsOf: plistURL)
-        let rawRestored = try XCTUnwrap(
-            PropertyListSerialization.propertyList(from: rawRestoredData, options: [], format: nil) as? [String: Any]
+        XCTAssertEqual(backend.snapshotEntries()[alphaKey], true)
+        XCTAssertNil(backend.snapshotEntries()[betaKey])
+        XCTAssertEqual(backend.snapshotOtherEntries()[unrelatedKey], "keep-me")
+    }
+
+    func testControlCenterStoreConcurrentReadsWritesAndBackupConsistency() async throws {
+        let backupURL = tempDir.appendingPathComponent("concurrent-backup.json")
+        let initialKeys = (0..<12).map { "com.example.app\($0)" }
+        var seeded: [String: Bool] = [:]
+        for (idx, bundleID) in initialKeys.enumerated() where idx % 2 == 0 {
+            seeded[ControlCenterConfigStore.plistKey(for: bundleID)] = true
+        }
+
+        let backend = InMemoryControlCenterPreferencesBackend(initialEntries: seeded)
+        let store = ControlCenterConfigStore(
+            backupURL: backupURL,
+            isDryRun: false,
+            backend: backend,
+            fullDiskAccessProvider: { .granted },
+            notifySystemChange: {}
         )
-        XCTAssertEqual(rawRestored[alphaKey] as? Bool, true)
-        XCTAssertNil(rawRestored[betaKey])
-        XCTAssertEqual(rawRestored[unrelatedKey] as? String, "keep-me")
+
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for i in 0..<24 {
+                let targetBundle = initialKeys[i % initialKeys.count]
+                group.addTask {
+                    if i % 3 == 0 {
+                        _ = try store.readConfiguredVisibility()
+                    } else {
+                        _ = try store.setVisibility(false, for: [targetBundle])
+                    }
+                }
+            }
+            try await group.waitForAll()
+        }
+
+        // Verify original pre-Barveil states were never corrupted under concurrent writes.
+        let backup = try XCTUnwrap(try store.loadBackup())
+        for (idx, bundleID) in initialKeys.enumerated() {
+            let key = ControlCenterConfigStore.plistKey(for: bundleID)
+            if let entry = backup.originalEntries[key] {
+                XCTAssertEqual(entry, idx % 2 == 0 ? .present(true) : .absent)
+            }
+        }
+
+        // Full rollback restores exact initial backend dictionary and cleans up backup.json.
+        _ = try store.restoreFromBackup()
+        XCTAssertEqual(backend.snapshotEntries(), seeded)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: backupURL.path))
     }
 
     @MainActor
@@ -160,18 +208,18 @@ final class Milestone3Tests: XCTestCase {
 
     @MainActor
     func testModernEngineHidesAndRestoresOnExit() throws {
-        let plistURL = tempDir.appendingPathComponent("com.apple.controlcenter.plist")
         let backupURL = tempDir.appendingPathComponent("backup.json")
         let prefsURL = tempDir.appendingPathComponent("preferences.json")
+        let backend = InMemoryControlCenterPreferencesBackend()
 
         let prefsStore = PreferencesStore(fileURL: prefsURL)
         prefsStore.setSection(.hidden, for: "com.example.hiddenApp")
         prefsStore.setSection(.alwaysHidden, for: "com.example.alwaysHiddenApp")
 
         let configStore = ControlCenterConfigStore(
-            plistURL: plistURL,
             backupURL: backupURL,
             isDryRun: false,
+            backend: backend,
             fullDiskAccessProvider: { .granted },
             notifySystemChange: {}
         )
@@ -202,17 +250,17 @@ final class Milestone3Tests: XCTestCase {
 
     @MainActor
     func testModernEngineDefensivePermissionErrorDoesNotCrash() {
-        let plistURL = tempDir.appendingPathComponent("com.apple.controlcenter.plist")
         let backupURL = tempDir.appendingPathComponent("backup.json")
         let prefsURL = tempDir.appendingPathComponent("preferences.json")
+        let backend = InMemoryControlCenterPreferencesBackend()
 
         let prefsStore = PreferencesStore(fileURL: prefsURL)
         prefsStore.setSection(.hidden, for: "com.example.app")
 
         let configStore = ControlCenterConfigStore(
-            plistURL: plistURL,
             backupURL: backupURL,
             isDryRun: false,
+            backend: backend,
             fullDiskAccessProvider: { .denied },
             notifySystemChange: {}
         )

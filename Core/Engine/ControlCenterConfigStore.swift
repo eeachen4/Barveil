@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Captures the exact pre-modification state of a Control Center visibility key
 /// so rollback restores both explicit booleans and originally absent keys accurately.
@@ -7,7 +8,7 @@ public enum OriginalVisibilityEntry: Codable, Equatable, Sendable {
     case absent
 }
 
-/// Persisted snapshot written to `~/Library/Application Support/Barveil/backup.json` before mutating Control Center plist.
+/// Persisted snapshot written to `~/Library/Application Support/Barveil/backup.json` before mutating Control Center preferences.
 public struct ControlCenterBackup: Codable, Equatable, Sendable {
     public let schemaVersion: Int
     public let createdAt: Date
@@ -44,14 +45,143 @@ public struct ControlCenterMutationResult: Equatable, Sendable {
     }
 }
 
-/// Safely reads, backs up, modifies, and rolls back macOS 27+ Control Center / MenuBarAgent visibility settings.
-public final class ControlCenterConfigStore: @unchecked Sendable {
-    public static let statusItemVisiblePrefix = "NSStatusItem Visible "
+/// Abstraction over macOS `cfprefsd` (`CFPreferences`) so Control Center reads/writes
+/// stay synchronized with `cfprefsd` in production while remaining headlessly testable.
+public protocol ControlCenterPreferencesBackend: Sendable {
+    func allKeys() throws -> [String]
+    func boolValue(forKey key: String) throws -> Bool?
+    func setBoolValue(_ value: Bool?, forKey key: String) throws
+    @discardableResult
+    func synchronize() throws -> Bool
+}
 
-    public static let defaultPlistURL: URL = {
-        URL(fileURLWithPath: NSHomeDirectory())
-            .appendingPathComponent("Library/Preferences/com.apple.controlcenter.plist", isDirectory: false)
-    }()
+/// Production `CFPreferences` backend communicating with `cfprefsd` for `com.apple.controlcenter`.
+public struct CFPreferencesControlCenterBackend: ControlCenterPreferencesBackend {
+    public let domain: String
+
+    public init(domain: String = ControlCenterConfigStore.defaultDomain) {
+        self.domain = domain
+    }
+
+    public func allKeys() throws -> [String] {
+        let cfDomain = domain as CFString
+        guard let cfKeys = CFPreferencesCopyKeyList(
+            cfDomain,
+            kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost
+        ) as? [String] else {
+            return []
+        }
+        return cfKeys
+    }
+
+    public func boolValue(forKey key: String) throws -> Bool? {
+        let cfDomain = domain as CFString
+        let cfKey = key as CFString
+        guard let rawValue = CFPreferencesCopyAppValue(cfKey, cfDomain) else {
+            return nil
+        }
+        if CFGetTypeID(rawValue) == CFBooleanGetTypeID() {
+            return CFBooleanGetValue((rawValue as! CFBoolean))
+        }
+        if let number = rawValue as? NSNumber {
+            return number.boolValue
+        }
+        return nil
+    }
+
+    public func setBoolValue(_ value: Bool?, forKey key: String) throws {
+        let cfDomain = domain as CFString
+        let cfKey = key as CFString
+        let cfValue: CFPropertyList? = value.map { $0 ? kCFBooleanTrue : kCFBooleanFalse }
+        CFPreferencesSetValue(
+            cfKey,
+            cfValue,
+            cfDomain,
+            kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost
+        )
+    }
+
+    @discardableResult
+    public func synchronize() throws -> Bool {
+        CFPreferencesSynchronize(
+            domain as CFString,
+            kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost
+        )
+    }
+}
+
+/// Thread-safe in-memory backend for deterministic unit tests and concurrency stress tests.
+public final class InMemoryControlCenterPreferencesBackend: ControlCenterPreferencesBackend {
+    private struct Storage: Sendable {
+        var entries: [String: Bool]
+        var otherEntries: [String: String]
+        var synchronizeCount: Int
+    }
+
+    private let lock: OSAllocatedUnfairLock<Storage>
+
+    public init(
+        initialEntries: [String: Bool] = [:],
+        otherEntries: [String: String] = [:]
+    ) {
+        self.lock = OSAllocatedUnfairLock(
+            initialState: Storage(
+                entries: initialEntries,
+                otherEntries: otherEntries,
+                synchronizeCount: 0
+            )
+        )
+    }
+
+    public var synchronizeCount: Int {
+        lock.withLock { $0.synchronizeCount }
+    }
+
+    public func snapshotEntries() -> [String: Bool] {
+        lock.withLock { $0.entries }
+    }
+
+    public func snapshotOtherEntries() -> [String: String] {
+        lock.withLock { $0.otherEntries }
+    }
+
+    public func allKeys() throws -> [String] {
+        lock.withLock { state in
+            Array(state.entries.keys) + Array(state.otherEntries.keys)
+        }
+    }
+
+    public func boolValue(forKey key: String) throws -> Bool? {
+        lock.withLock { $0.entries[key] }
+    }
+
+    public func setBoolValue(_ value: Bool?, forKey key: String) throws {
+        lock.withLock { state in
+            if let value {
+                state.entries[key] = value
+            } else {
+                state.entries.removeValue(forKey: key)
+            }
+        }
+    }
+
+    @discardableResult
+    public func synchronize() throws -> Bool {
+        lock.withLock { state in
+            state.synchronizeCount += 1
+            return true
+        }
+    }
+}
+
+/// Safely reads, backs up, modifies, and rolls back macOS 27+ Control Center / MenuBarAgent visibility settings
+/// via `CFPreferences` (`cfprefsd`) with `OSAllocatedUnfairLock` thread-safety.
+public final class ControlCenterConfigStore: Sendable {
+    public static let defaultDomain = "com.apple.controlcenter"
+    public static let statusItemVisiblePrefix = "NSStatusItem Visible "
 
     public static let defaultBackupURL: URL = {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -61,31 +191,34 @@ public final class ControlCenterConfigStore: @unchecked Sendable {
             .appendingPathComponent("backup.json", isDirectory: false)
     }()
 
-    public let plistURL: URL
+    private struct LockedState: Sendable {
+        var inMemoryDryRunBackup: ControlCenterBackup?
+    }
+
+    public let domain: String
     public let backupURL: URL
     public let isDryRun: Bool
 
-    private let fileManager: FileManager
-    private let fullDiskAccessProvider: () -> PermissionStatus
-    private let notifySystemChange: () -> Void
-    private var inMemoryDryRunBackup: ControlCenterBackup?
+    private let backend: any ControlCenterPreferencesBackend
+    private let fullDiskAccessProvider: @Sendable () -> PermissionStatus
+    private let notifySystemChange: @Sendable () -> Void
+    private let lock: OSAllocatedUnfairLock<LockedState>
 
     public init(
-        plistURL: URL = ControlCenterConfigStore.defaultPlistURL,
+        domain: String = ControlCenterConfigStore.defaultDomain,
         backupURL: URL = ControlCenterConfigStore.defaultBackupURL,
         isDryRun: Bool = false,
-        fileManager: FileManager = .default,
-        fullDiskAccessProvider: @escaping () -> PermissionStatus = { PermissionManager.shared.checkFullDiskAccess() },
-        notifySystemChange: @escaping () -> Void = {
-            CFPreferencesAppSynchronize("com.apple.controlcenter" as CFString)
-        }
+        backend: (any ControlCenterPreferencesBackend)? = nil,
+        fullDiskAccessProvider: @escaping @Sendable () -> PermissionStatus = { PermissionManager.shared.checkFullDiskAccess() },
+        notifySystemChange: @escaping @Sendable () -> Void = {}
     ) {
-        self.plistURL = plistURL
+        self.domain = domain
         self.backupURL = backupURL
         self.isDryRun = isDryRun
-        self.fileManager = fileManager
+        self.backend = backend ?? CFPreferencesControlCenterBackend(domain: domain)
         self.fullDiskAccessProvider = fullDiskAccessProvider
         self.notifySystemChange = notifySystemChange
+        self.lock = OSAllocatedUnfairLock(initialState: LockedState(inMemoryDryRunBackup: nil))
     }
 
     /// Maps a bundle identifier to its Control Center status item visibility key.
@@ -93,28 +226,162 @@ public final class ControlCenterConfigStore: @unchecked Sendable {
         "\(statusItemVisiblePrefix)\(bundleIdentifier)"
     }
 
-    /// Reads current visibility switches from the Control Center plist.
+    /// Reads current visibility switches via `CFPreferences`.
     /// Throws `.permissionRequired(.fullDiskAccess)` if Full Disk Access is missing.
     public func readConfiguredVisibility() throws -> [String: Bool] {
         try enforceFullDiskAccessIfNeeded()
-        let plist = try readPlistDictionary()
-        var result: [String: Bool] = [:]
-        for (key, value) in plist where key.hasPrefix(Self.statusItemVisiblePrefix) {
-            let bundleID = String(key.dropFirst(Self.statusItemVisiblePrefix.count))
-            if let boolVal = value as? Bool {
-                result[bundleID] = boolVal
-            } else if let numberVal = value as? NSNumber {
-                result[bundleID] = numberVal.boolValue
+        return try lock.withLock { _ in
+            let keys = try backend.allKeys()
+            var result: [String: Bool] = [:]
+            for key in keys where key.hasPrefix(Self.statusItemVisiblePrefix) {
+                if let boolVal = try backend.boolValue(forKey: key) {
+                    let bundleID = String(key.dropFirst(Self.statusItemVisiblePrefix.count))
+                    result[bundleID] = boolVal
+                }
             }
+            return result
         }
-        return result
     }
 
     /// Returns the currently persisted (or Dry-Run in-memory) backup snapshot if one exists.
     public func loadBackup() throws -> ControlCenterBackup? {
-        if isDryRun, let inMemoryDryRunBackup {
-            return inMemoryDryRunBackup
+        try lock.withLock { state in
+            try loadBackupLocked(state: state)
         }
+    }
+
+    /// Updates menu bar visibility switches for the given bundle identifiers after backing up original values.
+    @discardableResult
+    public func setVisibility(_ visible: Bool, for bundleIdentifiers: [String]) throws -> ControlCenterMutationResult {
+        try enforceFullDiskAccessIfNeeded()
+
+        let uniqueIDs = Array(Set(bundleIdentifiers)).sorted()
+        return try lock.withLock { state in
+            guard !uniqueIDs.isEmpty else {
+                return ControlCenterMutationResult(
+                    isDryRun: isDryRun,
+                    affectedKeys: [],
+                    didWriteToDisk: false,
+                    backupSnapshot: try loadBackupLocked(state: state)
+                )
+            }
+
+            let keys = uniqueIDs.map { Self.plistKey(for: $0) }
+            let backup = try backupOriginalEntriesLocked(for: keys, state: &state)
+
+            if isDryRun {
+                return ControlCenterMutationResult(
+                    isDryRun: true,
+                    affectedKeys: keys,
+                    didWriteToDisk: false,
+                    backupSnapshot: backup
+                )
+            }
+
+            for key in keys {
+                try backend.setBoolValue(visible, forKey: key)
+            }
+            let synced = try backend.synchronize()
+            guard synced else {
+                throw MenuBarEngineError.configurationWriteFailed("CFPreferencesSynchronize failed for \(domain)")
+            }
+            notifySystemChange()
+
+            return ControlCenterMutationResult(
+                isDryRun: false,
+                affectedKeys: keys,
+                didWriteToDisk: true,
+                backupSnapshot: backup
+            )
+        }
+    }
+
+    /// Restores every modified key to its exact original state captured in `backup.json`.
+    @discardableResult
+    public func restoreFromBackup(excluding excludedBundleIDs: Set<String> = []) throws -> ControlCenterMutationResult {
+        try enforceFullDiskAccessIfNeeded()
+
+        return try lock.withLock { state in
+            guard var backup = try loadBackupLocked(state: state), !backup.originalEntries.isEmpty else {
+                return ControlCenterMutationResult(
+                    isDryRun: isDryRun,
+                    affectedKeys: [],
+                    didWriteToDisk: false,
+                    backupSnapshot: nil
+                )
+            }
+
+            let excludedKeys = Set(excludedBundleIDs.map { Self.plistKey(for: $0) })
+            var restoredKeys: [String] = []
+            var pendingWrites: [(key: String, value: Bool?)] = []
+
+            for (key, originalEntry) in backup.originalEntries.sorted(by: { $0.key < $1.key }) {
+                if excludedKeys.contains(key) {
+                    continue
+                }
+                switch originalEntry {
+                case .present(let originalValue):
+                    pendingWrites.append((key, originalValue))
+                case .absent:
+                    pendingWrites.append((key, nil))
+                }
+                restoredKeys.append(key)
+                backup.originalEntries.removeValue(forKey: key)
+            }
+
+            if isDryRun {
+                state.inMemoryDryRunBackup = backup.originalEntries.isEmpty ? nil : backup
+                return ControlCenterMutationResult(
+                    isDryRun: true,
+                    affectedKeys: restoredKeys,
+                    didWriteToDisk: false,
+                    backupSnapshot: state.inMemoryDryRunBackup
+                )
+            }
+
+            if !pendingWrites.isEmpty {
+                for entry in pendingWrites {
+                    try backend.setBoolValue(entry.value, forKey: entry.key)
+                }
+                let synced = try backend.synchronize()
+                guard synced else {
+                    throw MenuBarEngineError.restoreFailed("CFPreferencesSynchronize failed while restoring \(domain)")
+                }
+                notifySystemChange()
+            }
+
+            let fileManager = FileManager.default
+            if backup.originalEntries.isEmpty {
+                if fileManager.fileExists(atPath: backupURL.path) {
+                    try? fileManager.removeItem(at: backupURL)
+                }
+            } else {
+                try persistBackupLocked(backup)
+            }
+
+            return ControlCenterMutationResult(
+                isDryRun: false,
+                affectedKeys: restoredKeys,
+                didWriteToDisk: !restoredKeys.isEmpty,
+                backupSnapshot: backup.originalEntries.isEmpty ? nil : backup
+            )
+        }
+    }
+
+    // MARK: - Internal Locked Helpers
+
+    private func enforceFullDiskAccessIfNeeded() throws {
+        let status = fullDiskAccessProvider()
+        guard status == .granted else {
+            throw MenuBarEngineError.permissionRequired(.fullDiskAccess)
+        }
+    }
+
+    private func loadBackupLocked(state: LockedState) throws -> ControlCenterBackup? {
+        if isDryRun, let inMemory = state.inMemoryDryRunBackup {
+            return inMemory
+        }
+        let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: backupURL.path) else {
             return nil
         }
@@ -128,133 +395,16 @@ public final class ControlCenterConfigStore: @unchecked Sendable {
         }
     }
 
-    /// Updates menu bar visibility switches for the given bundle identifiers after backing up original values.
-    @discardableResult
-    public func setVisibility(_ visible: Bool, for bundleIdentifiers: [String]) throws -> ControlCenterMutationResult {
-        try enforceFullDiskAccessIfNeeded()
-
-        let uniqueIDs = Array(Set(bundleIdentifiers)).sorted()
-        guard !uniqueIDs.isEmpty else {
-            return ControlCenterMutationResult(
-                isDryRun: isDryRun,
-                affectedKeys: [],
-                didWriteToDisk: false,
-                backupSnapshot: try loadBackup()
-            )
-        }
-
-        var plist = try readPlistDictionary()
-        let keys = uniqueIDs.map { Self.plistKey(for: $0) }
-        let backup = try backupOriginalEntries(for: keys, currentPlist: plist)
-
-        for key in keys {
-            plist[key] = visible
-        }
-
-        if isDryRun {
-            return ControlCenterMutationResult(
-                isDryRun: true,
-                affectedKeys: keys,
-                didWriteToDisk: false,
-                backupSnapshot: backup
-            )
-        }
-
-        try writePlistDictionary(plist)
-        notifySystemChange()
-
-        return ControlCenterMutationResult(
-            isDryRun: false,
-            affectedKeys: keys,
-            didWriteToDisk: true,
-            backupSnapshot: backup
-        )
-    }
-
-    /// Restores every modified key to its exact original state captured in `backup.json`.
-    @discardableResult
-    public func restoreFromBackup(excluding excludedBundleIDs: Set<String> = []) throws -> ControlCenterMutationResult {
-        try enforceFullDiskAccessIfNeeded()
-
-        guard var backup = try loadBackup(), !backup.originalEntries.isEmpty else {
-            return ControlCenterMutationResult(
-                isDryRun: isDryRun,
-                affectedKeys: [],
-                didWriteToDisk: false,
-                backupSnapshot: nil
-            )
-        }
-
-        var plist = try readPlistDictionary()
-        let excludedKeys = Set(excludedBundleIDs.map { Self.plistKey(for: $0) })
-        var restoredKeys: [String] = []
-
-        for (key, originalEntry) in backup.originalEntries.sorted(by: { $0.key < $1.key }) {
-            if excludedKeys.contains(key) {
-                continue
-            }
-            switch originalEntry {
-            case .present(let originalValue):
-                plist[key] = originalValue
-            case .absent:
-                plist.removeValue(forKey: key)
-            }
-            restoredKeys.append(key)
-            backup.originalEntries.removeValue(forKey: key)
-        }
-
-        if isDryRun {
-            inMemoryDryRunBackup = backup.originalEntries.isEmpty ? nil : backup
-            return ControlCenterMutationResult(
-                isDryRun: true,
-                affectedKeys: restoredKeys,
-                didWriteToDisk: false,
-                backupSnapshot: inMemoryDryRunBackup
-            )
-        }
-
-        if !restoredKeys.isEmpty {
-            try writePlistDictionary(plist)
-            notifySystemChange()
-        }
-
-        if backup.originalEntries.isEmpty {
-            if fileManager.fileExists(atPath: backupURL.path) {
-                try? fileManager.removeItem(at: backupURL)
-            }
-        } else {
-            try persistBackup(backup)
-        }
-
-        return ControlCenterMutationResult(
-            isDryRun: false,
-            affectedKeys: restoredKeys,
-            didWriteToDisk: !restoredKeys.isEmpty,
-            backupSnapshot: backup.originalEntries.isEmpty ? nil : backup
-        )
-    }
-
-    // MARK: - Internal Helpers
-
-    private func enforceFullDiskAccessIfNeeded() throws {
-        let status = fullDiskAccessProvider()
-        guard status == .granted else {
-            throw MenuBarEngineError.permissionRequired(.fullDiskAccess)
-        }
-    }
-
-    private func backupOriginalEntries(
+    private func backupOriginalEntriesLocked(
         for keys: [String],
-        currentPlist: [String: Any]
+        state: inout LockedState
     ) throws -> ControlCenterBackup {
-        var backup = (try? loadBackup()) ?? ControlCenterBackup()
+        var backup = (try? loadBackupLocked(state: state)) ?? ControlCenterBackup()
         var didAddEntries = false
 
         for key in keys where backup.originalEntries[key] == nil {
-            if let existing = currentPlist[key] as? Bool {
+            if let existing = try backend.boolValue(forKey: key) {
                 backup.originalEntries[key] = .present(existing)
-            } else if let existingNum = currentPlist[key] as? NSNumber {
-                backup.originalEntries[key] = .present(existingNum.boolValue)
             } else {
                 backup.originalEntries[key] = .absent
             }
@@ -262,18 +412,20 @@ public final class ControlCenterConfigStore: @unchecked Sendable {
         }
 
         if isDryRun {
-            inMemoryDryRunBackup = backup
+            state.inMemoryDryRunBackup = backup
             return backup
         }
 
+        let fileManager = FileManager.default
         if didAddEntries || !fileManager.fileExists(atPath: backupURL.path) {
-            try persistBackup(backup)
+            try persistBackupLocked(backup)
         }
         return backup
     }
 
-    private func persistBackup(_ backup: ControlCenterBackup) throws {
+    private func persistBackupLocked(_ backup: ControlCenterBackup) throws {
         do {
+            let fileManager = FileManager.default
             let directory = backupURL.deletingLastPathComponent()
             if !fileManager.fileExists(atPath: directory.path) {
                 try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -286,56 +438,5 @@ public final class ControlCenterConfigStore: @unchecked Sendable {
         } catch {
             throw MenuBarEngineError.backupFailed(error.localizedDescription)
         }
-    }
-
-    private func readPlistDictionary() throws -> [String: Any] {
-        guard fileManager.fileExists(atPath: plistURL.path) else {
-            return [:]
-        }
-        do {
-            let data = try Data(contentsOf: plistURL)
-            guard !data.isEmpty else { return [:] }
-            let plistObject = try PropertyListSerialization.propertyList(
-                from: data,
-                options: [],
-                format: nil
-            )
-            return plistObject as? [String: Any] ?? [:]
-        } catch let error as NSError {
-            if isPermissionError(error) {
-                throw MenuBarEngineError.permissionRequired(.fullDiskAccess)
-            }
-            throw MenuBarEngineError.configurationWriteFailed("Failed to read Control Center plist: \(error.localizedDescription)")
-        }
-    }
-
-    private func writePlistDictionary(_ dict: [String: Any]) throws {
-        do {
-            let directory = plistURL.deletingLastPathComponent()
-            if !fileManager.fileExists(atPath: directory.path) {
-                try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-            }
-            let data = try PropertyListSerialization.data(
-                fromPropertyList: dict,
-                format: .binary,
-                options: 0
-            )
-            try data.write(to: plistURL, options: .atomic)
-        } catch let error as NSError {
-            if isPermissionError(error) {
-                throw MenuBarEngineError.permissionRequired(.fullDiskAccess)
-            }
-            throw MenuBarEngineError.configurationWriteFailed(error.localizedDescription)
-        }
-    }
-
-    private func isPermissionError(_ error: NSError) -> Bool {
-        if error.domain == NSCocoaErrorDomain {
-            return error.code == NSFileReadNoPermissionError || error.code == NSFileWriteNoPermissionError
-        }
-        if error.domain == NSPOSIXErrorDomain {
-            return error.code == Int(EPERM) || error.code == Int(EACCES)
-        }
-        return false
     }
 }

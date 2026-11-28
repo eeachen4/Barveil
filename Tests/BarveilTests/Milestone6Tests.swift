@@ -57,9 +57,9 @@ final class Milestone6Tests: XCTestCase {
     func testSettingsViewModelModernEngineDisablesFloatingBarAndPropagatesProxyIcons() {
         let prefsStore = PreferencesStore(fileURL: tempDir.appendingPathComponent("prefs.json"))
         let configStore = ControlCenterConfigStore(
-            plistURL: tempDir.appendingPathComponent("cc.plist"),
             backupURL: tempDir.appendingPathComponent("backup.json"),
             isDryRun: true,
+            backend: InMemoryControlCenterPreferencesBackend(),
             fullDiskAccessProvider: { .granted },
             notifySystemChange: {}
         )
