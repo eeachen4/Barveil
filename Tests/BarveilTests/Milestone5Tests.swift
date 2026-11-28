@@ -46,6 +46,8 @@ final class Milestone5Tests: XCTestCase {
             ProxyIconConfig(
                 targetBundleID: "com.tinyspeck.slackmacgap",
                 targetAppName: "Slack",
+                targetItemTitle: "Slack Status",
+                targetItemIndex: 1,
                 customIconType: .sfSymbol("bubble.left.and.bubble.right.fill"),
                 isTemplate: true,
                 clickAction: .forwardToOriginal,
@@ -182,11 +184,13 @@ final class Milestone5Tests: XCTestCase {
     @MainActor
     func testEventForwarderDispatchesAllClickActionsAndFallbacks() {
         var axShouldSucceed = true
+        var syntheticShouldSucceed = false
         var activatedBundles: [String] = []
         var openedURLs: [URL] = []
 
         let forwarder = EventForwarder(
-            accessibilityActionHandler: { _ in axShouldSucceed },
+            accessibilityActionHandler: { _, _ in axShouldSucceed },
+            syntheticClickFallbackHandler: { _ in syntheticShouldSucceed },
             appActivationHandler: { bundleID in
                 activatedBundles.append(bundleID)
                 return true
@@ -206,8 +210,14 @@ final class Milestone5Tests: XCTestCase {
         XCTAssertEqual(forwarder.handleLeftClick(for: forwardConfig), .forwardedViaAccessibility)
         XCTAssertTrue(activatedBundles.isEmpty)
 
-        // AX failure falls back to app activation.
+        // AX failure tries intermediate synthetic click fallback first.
         axShouldSucceed = false
+        syntheticShouldSucceed = true
+        XCTAssertEqual(forwarder.handleLeftClick(for: forwardConfig), .forwardedViaSyntheticClick)
+        XCTAssertTrue(activatedBundles.isEmpty)
+
+        // Both AX and synthetic click fail -> final fallback to app activation.
+        syntheticShouldSucceed = false
         XCTAssertEqual(forwarder.handleLeftClick(for: forwardConfig), .activatedApp)
         XCTAssertEqual(activatedBundles, ["com.example.one"])
 
@@ -243,5 +253,109 @@ final class Milestone5Tests: XCTestCase {
         XCTAssertTrue(titles.contains("Change Icon…"))
         XCTAssertTrue(titles.contains("Restore Original Icon"))
         XCTAssertTrue(titles.contains("Barveil Settings…"))
+    }
+
+    func testEventForwarderMultiChildMatchingPriority() {
+        let candidates: [ExtrasMenuBarItemCandidate] = [
+            ExtrasMenuBarItemCandidate(index: 0, title: "Main Monitor", description: "CPU Usage", help: "System monitor"),
+            ExtrasMenuBarItemCandidate(index: 1, title: "Network", description: "Upload / Download", help: "Bandwidth meter"),
+            ExtrasMenuBarItemCandidate(index: 2, title: "Battery", description: "Power Status", help: "Battery percentage")
+        ]
+
+        // 1. Exact case-insensitive title/description/help match wins over index.
+        XCTAssertEqual(
+            EventForwarder.selectMatchingChildIndex(in: candidates, targetTitle: "network", targetIndex: 2),
+            1
+        )
+        XCTAssertEqual(
+            EventForwarder.selectMatchingChildIndex(in: candidates, targetTitle: "power status", targetIndex: 0),
+            2
+        )
+
+        // 2. Partial substring match when no exact match exists.
+        XCTAssertEqual(
+            EventForwarder.selectMatchingChildIndex(in: candidates, targetTitle: "bandwidth", targetIndex: 0),
+            1
+        )
+
+        // 3. Valid targetIndex when title does not match or is omitted.
+        XCTAssertEqual(
+            EventForwarder.selectMatchingChildIndex(in: candidates, targetTitle: "NonExistent", targetIndex: 2),
+            2
+        )
+        XCTAssertEqual(
+            EventForwarder.selectMatchingChildIndex(in: candidates, targetTitle: nil, targetIndex: 1),
+            1
+        )
+
+        // 4. Out-of-bounds index / unspecified falls back to first child.
+        XCTAssertEqual(
+            EventForwarder.selectMatchingChildIndex(in: candidates, targetTitle: nil, targetIndex: 99),
+            0
+        )
+        XCTAssertEqual(
+            EventForwarder.selectMatchingChildIndex(in: candidates, targetTitle: nil, targetIndex: nil),
+            0
+        )
+
+        // 5. Empty candidate list returns nil.
+        XCTAssertNil(EventForwarder.selectMatchingChildIndex(in: [], targetTitle: "Network", targetIndex: 0))
+    }
+
+    @MainActor
+    func testEventForwarderConfiguredSyntheticFallbackExpandsClicksWarpsAndRecovers() {
+        var expandCount = 0
+        var collapseCount = 0
+        var clickedPoints: [CGPoint] = []
+        var warpedPoints: [CGPoint] = []
+        var activatedBundles: [String] = []
+        var targetFrame: CGRect? = CGRect(x: 900, y: 0, width: 24, height: 24)
+
+        let forwarder = EventForwarder(
+            accessibilityActionHandler: { _, _ in false },
+            appActivationHandler: { bundleID in
+                activatedBundles.append(bundleID)
+                return true
+            },
+            runningPIDProvider: { _ in 5150 }
+        )
+
+        forwarder.configureSyntheticClickFallback(
+            temporarilyExpand: {
+                expandCount += 1
+                return true
+            },
+            locateTargetFrame: { _ in targetFrame },
+            collapseAfterMenuClosed: {
+                collapseCount += 1
+            },
+            syntheticClickPerformer: { point in
+                clickedPoints.append(point)
+                return true
+            },
+            cursorLocationReader: { CGPoint(x: 320, y: 240) },
+            cursorWarper: { point in warpedPoints.append(point) }
+        )
+
+        let config = ProxyIconConfig(
+            targetBundleID: "com.example.electron",
+            customIconType: .sfSymbol("bolt"),
+            clickAction: .forwardToOriginal
+        )
+
+        // Success path: expands -> clicks target center -> warps cursor back -> does not fall back to activateApp.
+        XCTAssertEqual(forwarder.handleLeftClick(for: config), .forwardedViaSyntheticClick)
+        XCTAssertEqual(expandCount, 1)
+        XCTAssertEqual(clickedPoints, [CGPoint(x: 912, y: 12)])
+        XCTAssertEqual(warpedPoints, [CGPoint(x: 320, y: 240)])
+        XCTAssertTrue(activatedBundles.isEmpty)
+
+        // Missing target frame: collapses immediately, restores cursor, and falls back to activateApp.
+        targetFrame = nil
+        XCTAssertEqual(forwarder.handleLeftClick(for: config), .activatedApp)
+        XCTAssertEqual(expandCount, 2)
+        XCTAssertEqual(collapseCount, 1)
+        XCTAssertEqual(warpedPoints.count, 2)
+        XCTAssertEqual(activatedBundles, ["com.example.electron"])
     }
 }

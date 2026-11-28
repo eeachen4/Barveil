@@ -38,6 +38,10 @@ public struct ProxyIconConfig: Identifiable, Codable, Equatable, Hashable, Senda
     public let id: UUID
     public var targetBundleID: String
     public var targetAppName: String?
+    /// Optional status item title/description hint used when a target app exposes multiple menu bar extras.
+    public var targetItemTitle: String?
+    /// Optional zero-based index hint used when a target app exposes multiple menu bar extras.
+    public var targetItemIndex: Int?
     public var customIconType: ProxyCustomIconType
     public var isTemplate: Bool
     public var clickAction: ProxyClickAction
@@ -47,6 +51,8 @@ public struct ProxyIconConfig: Identifiable, Codable, Equatable, Hashable, Senda
         id: UUID = UUID(),
         targetBundleID: String,
         targetAppName: String? = nil,
+        targetItemTitle: String? = nil,
+        targetItemIndex: Int? = nil,
         customIconType: ProxyCustomIconType,
         isTemplate: Bool = true,
         clickAction: ProxyClickAction = .forwardToOriginal,
@@ -55,6 +61,8 @@ public struct ProxyIconConfig: Identifiable, Codable, Equatable, Hashable, Senda
         self.id = id
         self.targetBundleID = targetBundleID
         self.targetAppName = targetAppName
+        self.targetItemTitle = targetItemTitle
+        self.targetItemIndex = targetItemIndex
         self.customIconType = customIconType
         self.isTemplate = isTemplate
         self.clickAction = clickAction

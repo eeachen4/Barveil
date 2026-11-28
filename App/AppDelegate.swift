@@ -66,6 +66,45 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 return true
             }
+            proxyIconManager.eventForwarder.configureSyntheticClickFallback(
+                temporarilyExpand: { [weak legacyEngine] in
+                    guard let legacyEngine, legacyEngine.isHidden else { return false }
+                    try? legacyEngine.setHidden(false)
+                    // Allow WindowServer a brief frame to restore status item coordinates.
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.06))
+                    return true
+                },
+                locateTargetFrame: { [weak legacyEngine] config in
+                    let scanner = MenuBarWindowScanner()
+                    var excluded: Set<CGWindowID> = []
+                    if let sepID = legacyEngine?.separatorWindowID {
+                        excluded.insert(sepID)
+                    }
+                    let items = scanner.scanAllItems(separatorMinX: nil, excludedWindowIDs: excluded)
+                    let matching = items.filter { $0.bundleIdentifier == config.targetBundleID }
+                    guard !matching.isEmpty else { return nil }
+                    let candidates = matching.enumerated().map { idx, item in
+                        ExtrasMenuBarItemCandidate(
+                            index: idx,
+                            title: item.title,
+                            description: item.appName,
+                            help: nil
+                        )
+                    }
+                    if let matchedIdx = EventForwarder.selectMatchingChildIndex(
+                        in: candidates,
+                        targetTitle: config.targetItemTitle,
+                        targetIndex: config.targetItemIndex
+                    ), matching.indices.contains(matchedIdx) {
+                        return matching[matchedIdx].frame
+                    }
+                    return matching.first?.frame
+                },
+                collapseAfterMenuClosed: { [weak legacyEngine] in
+                    guard let legacyEngine, !legacyEngine.isHidden else { return }
+                    try? legacyEngine.setHidden(true)
+                }
+            )
             legacyEngine.start()
         } else {
             routedEngine.start()
