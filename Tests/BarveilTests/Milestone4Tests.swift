@@ -119,6 +119,50 @@ final class Milestone4Tests: XCTestCase {
         XCTAssertEqual(allItems.last?.section, .visible)
     }
 
+    func testWindowScannerExcludesBarveilControlCenterProxiedStatusItemsOnMacOS26() {
+        let statusLayer = MenuBarWindowScanner.statusWindowLevel
+        let controlCenterPID: pid_t = 3120
+        let ownPID: pid_t = 9999
+
+        let windows: [RawStatusWindowInfo] = [
+            RawStatusWindowInfo(
+                windowID: 201,
+                ownerPID: controlCenterPID,
+                ownerName: "Control Center",
+                windowName: "com.barveil.app.separator",
+                layer: statusLayer,
+                bounds: CGRect(x: 900, y: 0, width: 30, height: 33),
+                bundleIdentifier: "com.apple.controlcenter"
+            ),
+            RawStatusWindowInfo(
+                windowID: 202,
+                ownerPID: controlCenterPID,
+                ownerName: "Control Center",
+                windowName: "com.barveil.proxy.1234",
+                layer: statusLayer,
+                bounds: CGRect(x: 860, y: 0, width: 34, height: 33),
+                bundleIdentifier: "com.apple.controlcenter"
+            ),
+            RawStatusWindowInfo(
+                windowID: 203,
+                ownerPID: controlCenterPID,
+                ownerName: "Control Center",
+                windowName: "Item-0",
+                layer: statusLayer,
+                bounds: CGRect(x: 800, y: 0, width: 36, height: 33),
+                bundleIdentifier: "com.apple.controlcenter"
+            )
+        ]
+
+        let hidden = MenuBarWindowScanner.filterHiddenItems(
+            from: windows,
+            separatorMinX: 1100,
+            ownPID: ownPID
+        )
+        XCTAssertEqual(hidden.count, 1)
+        XCTAssertEqual(hidden[0].windowID, 203)
+    }
+
     func testFloatingBarLayoutAnchorsSixPointsBelowButtonCentered() {
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 944)
         let anchor = CGRect(x: 1100, y: 944, width: 28, height: 24)

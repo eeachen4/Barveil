@@ -23,6 +23,10 @@ public final class SystemProxyStatusItemHandle: NSObject, ProxyStatusItemHandle 
         onLeftClick: @escaping () -> Void,
         onRightClick: @escaping () -> Void
     ) {
+        // Place newly mounted proxy icons visibly to the right of Barveil's divider by default.
+        UserDefaults.standard.register(defaults: [
+            "NSStatusItem Preferred Position \(autosaveName)": 180.0
+        ])
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         self.onLeftClick = onLeftClick
         self.onRightClick = onRightClick

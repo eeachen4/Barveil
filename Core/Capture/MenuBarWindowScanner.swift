@@ -147,6 +147,10 @@ public final class MenuBarWindowScanner: Sendable {
             guard win.layer == statusWindowLevel else { return false }
             guard win.ownerPID != ownPID else { return false }
             guard !excludedWindowIDs.contains(win.windowID) else { return false }
+            // On macOS 26+, Control Center owns remote status item windows whose kCGWindowName equals autosaveName.
+            if let windowName = win.windowName, windowName.hasPrefix("com.barveil.") {
+                return false
+            }
             guard !ignoredOwnerNames.contains(win.ownerName) else { return false }
             guard win.alpha > 0.01 else { return false }
             guard win.bounds.width >= 4, win.bounds.width <= 400 else { return false }

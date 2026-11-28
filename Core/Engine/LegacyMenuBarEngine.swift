@@ -77,17 +77,25 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
         toggleItem?.button?.window?.frame
     }
 
+    /// Live light/dark appearance of the macOS menu bar hosting `toggleItem`.
+    public var menuBarAppearance: NSAppearance? {
+        toggleItem?.button?.effectiveAppearance
+    }
+
     /// Screen frame of `separatorItem`'s button window in AppKit screen coordinates (bottom-left origin).
     public var separatorScreenFrame: CGRect? {
         separatorItem?.button?.window?.frame
     }
 
     /// Window number of `separatorItem`, useful for window-list filtering in Milestone 4.
+    /// Uses `CGWindowID(exactly:)` because macOS 26+ Control Center remote status items can assign 64-bit synthetic window numbers.
     public var separatorWindowID: CGWindowID? {
-        guard let windowNumber = separatorItem?.button?.window?.windowNumber, windowNumber > 0 else {
+        guard let windowNumber = separatorItem?.button?.window?.windowNumber,
+              windowNumber > 0,
+              let exactID = CGWindowID(exactly: windowNumber) else {
             return nil
         }
-        return CGWindowID(windowNumber)
+        return exactID
     }
 
     public func start() {
@@ -113,7 +121,12 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
             separatorMinX: separatorBoundaryX,
             excludedWindowIDs: excluded
         )
-        if !scanned.isEmpty {
+
+        // On macOS 14-15, third-party status items expose their own app owner/bundleID.
+        // On macOS 26+, Control Center proxies status items under com.apple.controlcenter;
+        // in that case, enumerate real running apps so Settings displays meaningful app names and icons.
+        let nonControlCenterScanned = scanned.filter { $0.bundleIdentifier != "com.apple.controlcenter" }
+        if !nonControlCenterScanned.isEmpty {
             return scanned
         }
 
@@ -172,6 +185,14 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
     // MARK: - Status Items
 
     private func setupStatusItems() {
+        // Register sensible initial preferred positions (distance from right edge) so first-time launch
+        // places toggle & separator visibly to the right of a MacBook Pro notch even on crowded menu bars.
+        // User ⌘-drag repositioning immediately overrides these defaults via autosaveName.
+        UserDefaults.standard.register(defaults: [
+            "NSStatusItem Preferred Position com.barveil.app.toggle": 220.0,
+            "NSStatusItem Preferred Position com.barveil.app.separator": 260.0
+        ])
+
         // Create toggleItem first so separatorItem appears to its left by default.
         let toggle = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         toggle.autosaveName = "com.barveil.app.toggle"

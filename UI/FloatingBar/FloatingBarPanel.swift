@@ -13,7 +13,7 @@ public final class FloatingBarPanel: NSPanel {
     private var anchorButtonFrame: CGRect = .zero
     private var isDismissing: Bool = false
 
-    public init(rootView: FloatingBarView) {
+    public init(rootView: FloatingBarView, appearance: NSAppearance? = nil) {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 220, height: 42),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -28,11 +28,17 @@ public final class FloatingBarPanel: NSPanel {
         self.isMovable = false
         self.hidesOnDeactivate = false
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        if let appearance {
+            self.appearance = appearance
+        }
 
         let visualEffect = NSVisualEffectView()
-        visualEffect.material = .popover
+        visualEffect.material = .hudWindow
         visualEffect.blendingMode = .behindWindow
         visualEffect.state = .active
+        if let appearance {
+            visualEffect.appearance = appearance
+        }
         visualEffect.wantsLayer = true
         visualEffect.layer?.cornerRadius = 12
         visualEffect.layer?.masksToBounds = true

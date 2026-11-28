@@ -17,6 +17,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var signalSources: [DispatchSourceSignal] = []
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
+        setbuf(stdout, nil)
         NSApp.setActivationPolicy(.accessory)
 
         let version = ProcessInfo.processInfo.operatingSystemVersion
@@ -74,6 +75,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     public func applicationWillTerminate(_ notification: Notification) {
         restoreAllOnExit()
+    }
+
+    public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openSettingsWindow(selecting: .general)
+        return true
     }
 
     public func restoreAllOnExit() {

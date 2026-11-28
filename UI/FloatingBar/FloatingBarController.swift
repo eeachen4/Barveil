@@ -60,16 +60,63 @@ public final class FloatingBarController {
             excluded.insert(sepID)
         }
 
+        let screen = NSScreen.screens.first(where: { $0.frame.contains(toggleFrame.origin) }) ?? NSScreen.main
+        let wasHidden = engine.isHidden
         let hiddenItems = scanner.scanHiddenItems(
             separatorMinX: separatorBoundaryX,
             excludedWindowIDs: excluded
         )
 
-        let screen = NSScreen.screens.first(where: { $0.frame.contains(toggleFrame.origin) }) ?? NSScreen.main
-        let batch = await captureService.captureOnce(
-            items: hiddenItems,
-            backingScaleFactor: screen?.backingScaleFactor ?? 2.0
-        )
+        // On macOS 14-26, ScreenCaptureKit returns SCStreamError -3811 for windows pushed completely off-display
+        // (e.g. x < 0 when separator length is 10_000). When Screen Recording is granted and hidden icons are off-display,
+        // briefly restore separator width for one-shot capture (~60ms) and immediately re-collapse before presenting.
+        let needsTemporaryOnDisplayCapture = wasHidden
+            && PermissionManager.shared.checkScreenRecording().isGranted
+            && hiddenItems.contains(where: { $0.frame.maxX <= 0 })
+
+        let batch: FloatingBarCaptureBatch
+        if needsTemporaryOnDisplayCapture {
+            let targetWindowIDs = Set(hiddenItems.compactMap(\.windowID))
+            try? engine.setHidden(false)
+
+            // Wait briefly (up to ~250ms) for WindowServer to move separator & hidden items back onto the display.
+            for _ in 0..<10 {
+                try? await Task.sleep(nanoseconds: 25_000_000)
+                if let sepMinX = engine.separatorScreenFrame?.minX, sepMinX >= 0 {
+                    break
+                }
+            }
+
+            let refreshedRaw = scanner.snapshotRawWindows()
+            let refreshedByID = Dictionary(uniqueKeysWithValues: refreshedRaw.map { ($0.windowID, $0) })
+            let updatedHiddenItems: [MenuBarItem] = hiddenItems.map { item in
+                guard let wid = item.windowID, let live = refreshedByID[wid] else { return item }
+                return MenuBarItem(
+                    id: item.id,
+                    bundleIdentifier: item.bundleIdentifier,
+                    appName: item.appName,
+                    section: .hidden,
+                    windowID: wid,
+                    frame: live.bounds,
+                    pid: item.pid,
+                    title: item.title
+                )
+            }.filter { item in
+                guard let wid = item.windowID else { return true }
+                return targetWindowIDs.contains(wid)
+            }
+
+            batch = await captureService.captureOnce(
+                items: updatedHiddenItems,
+                backingScaleFactor: screen?.backingScaleFactor ?? 2.0
+            )
+            try? engine.setHidden(true)
+        } else {
+            batch = await captureService.captureOnce(
+                items: hiddenItems,
+                backingScaleFactor: screen?.backingScaleFactor ?? 2.0
+            )
+        }
 
         let view = FloatingBarView(
             items: batch.items,
@@ -107,7 +154,7 @@ public final class FloatingBarController {
             }
         )
 
-        let newPanel = FloatingBarPanel(rootView: view)
+        let newPanel = FloatingBarPanel(rootView: view, appearance: engine.menuBarAppearance)
         newPanel.onDismiss = { [weak self] in
             self?.lastDismissDate = Date()
             self?.captureService.clearCache()
