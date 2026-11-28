@@ -7,7 +7,7 @@ import SwiftUI
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     public private(set) var engine: (any MenuBarEngine)?
-    private var statusItem: NSStatusItem?
+    private var fallbackStatusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var signalSources: [DispatchSourceSignal] = []
 
@@ -25,8 +25,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         print("[Barveil] Permissions -> Accessibility: \(permissions.accessibility.rawValue), FullDiskAccess: \(permissions.fullDiskAccess.rawValue), ScreenRecording: \(permissions.screenRecording.rawValue)")
 
         installSignalHandlers()
-        routedEngine.start()
-        setupPrimaryStatusItem()
+
+        if let legacyEngine = routedEngine as? LegacyMenuBarEngine {
+            legacyEngine.onOpenSettings = { [weak self] in
+                self?.openSettingsWindow()
+            }
+            legacyEngine.start()
+        } else {
+            routedEngine.start()
+            setupModernStatusItem()
+        }
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
@@ -56,21 +64,22 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
-    private func setupPrimaryStatusItem() {
+    private func setupModernStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.autosaveName = "com.barveil.app.modern"
         if let button = item.button {
             button.image = NSImage(systemSymbolName: "line.3.horizontal.decrease.circle", accessibilityDescription: "Barveil")
             button.image?.isTemplate = true
             button.target = self
-            button.action = #selector(handleStatusItemClick(_:))
+            button.action = #selector(handleModernStatusItemClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.toolTip = "Barveil"
         }
-        self.statusItem = item
+        self.fallbackStatusItem = item
     }
 
     @objc
-    private func handleStatusItemClick(_ sender: Any?) {
+    private func handleModernStatusItemClick(_ sender: Any?) {
         openSettingsWindow()
     }
 
