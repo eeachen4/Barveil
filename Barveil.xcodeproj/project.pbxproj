@@ -15,6 +15,7 @@
 		1710FC3AEBC6D44722321971 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34698B4383E2AFC7A8D95B20 /* AppDelegate.swift */; };
 		19669ABE46FA93AC984EC98A /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5F10D0542D0A7CEB472CF959 /* SwiftUI.framework */; };
 		2BF4310F97B22000715ED06D /* Milestone2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0792E44D92601E7B8A78B989 /* Milestone2Tests.swift */; };
+		2CF57F99ACEFC60787220A9E /* PreferencesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02AA0F506A46F81A7E70EC28 /* PreferencesStore.swift */; };
 		32D14140296D041B7052981B /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2C90E34E80834EFDFBA063AD /* Carbon.framework */; };
 		35DD4F5776B471BA0D85377F /* LegacyHidingStateMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66405EA35DFEF8CD0368BAF /* LegacyHidingStateMachine.swift */; };
 		384C57B2408D3A26A3176F03 /* ModernMenuBarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DD40884310E72E944E56003 /* ModernMenuBarEngine.swift */; };
@@ -27,7 +28,9 @@
 		7AE9718908E3E3534F725857 /* MenuBarItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30B27A1E55DC6D1F198E22FB /* MenuBarItem.swift */; };
 		88E87CD24935C884FBD674E1 /* ApplicationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EE3D606AB68A76376FB2A2BC /* ApplicationServices.framework */; };
 		8DCF5415E96B824BC1740A0C /* libBarveilUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F7CC873A21BA5B7F974A9D6D /* libBarveilUI.a */; };
+		9653646CF5051488BA60FCFA /* Milestone3Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A7A91F82D806ED243261186 /* Milestone3Tests.swift */; };
 		96F538C91A00E656CD99DF29 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5F10D0542D0A7CEB472CF959 /* SwiftUI.framework */; };
+		A1EC4A6B5E12121AA753C815 /* ControlCenterConfigStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE9E943F97F469153C92FDE0 /* ControlCenterConfigStore.swift */; };
 		A21E3472FA13D4B07FE00C0B /* PermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14FC37D27526BFDE0115FA00 /* PermissionManager.swift */; };
 		A6C877957882E1A8BEA40E36 /* MenuBarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23C85AA6B2A52990046F51D6 /* MenuBarEngine.swift */; };
 		A6E00123E6668B75282A5934 /* ProxyModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CA17073B9A51275FDCD44B5 /* ProxyModule.swift */; };
@@ -76,6 +79,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		02AA0F506A46F81A7E70EC28 /* PreferencesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesStore.swift; sourceTree = "<group>"; };
 		0792E44D92601E7B8A78B989 /* Milestone2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Milestone2Tests.swift; sourceTree = "<group>"; };
 		14FC37D27526BFDE0115FA00 /* PermissionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionManager.swift; sourceTree = "<group>"; };
 		1CA17073B9A51275FDCD44B5 /* ProxyModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyModule.swift; sourceTree = "<group>"; };
@@ -89,11 +93,13 @@
 		5F10D0542D0A7CEB472CF959 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		621DBF3799FC731FD7FA4CF3 /* CaptureModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureModule.swift; sourceTree = "<group>"; };
 		6BD33C8690AE824156F30EAC /* Milestone1Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Milestone1Tests.swift; sourceTree = "<group>"; };
+		7A7A91F82D806ED243261186 /* Milestone3Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Milestone3Tests.swift; sourceTree = "<group>"; };
 		9B107D7AD34EE555D18A43E9 /* ServiceManagement.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ServiceManagement.framework; path = System/Library/Frameworks/ServiceManagement.framework; sourceTree = SDKROOT; };
 		AA57F4B8B77205DC24CB45A8 /* libBarveilCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libBarveilCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1AB29DD2FEE3FE43D6B0B2E /* ScreenCaptureKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ScreenCaptureKit.framework; path = System/Library/Frameworks/ScreenCaptureKit.framework; sourceTree = SDKROOT; };
 		B287B5150D89FC433008EFD2 /* BarveilApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarveilApp.swift; sourceTree = "<group>"; };
 		BC7256A22C5B44A78B81F77A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		BE9E943F97F469153C92FDE0 /* ControlCenterConfigStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlCenterConfigStore.swift; sourceTree = "<group>"; };
 		BEA2E128D92D8A190173D195 /* GlobalHotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotkeyManager.swift; sourceTree = "<group>"; };
 		C7BD779C3DFB3D89D76D9E22 /* LegacyMenuBarEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyMenuBarEngine.swift; sourceTree = "<group>"; };
 		EB38572AB5946E98ABF43FDF /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
@@ -249,6 +255,7 @@
 			children = (
 				6BD33C8690AE824156F30EAC /* Milestone1Tests.swift */,
 				0792E44D92601E7B8A78B989 /* Milestone2Tests.swift */,
+				7A7A91F82D806ED243261186 /* Milestone3Tests.swift */,
 			);
 			name = BarveilTests;
 			path = Tests/BarveilTests;
@@ -257,6 +264,7 @@
 		E9BB843D7817299C08C4A722 /* Engine */ = {
 			isa = PBXGroup;
 			children = (
+				BE9E943F97F469153C92FDE0 /* ControlCenterConfigStore.swift */,
 				28450223356459B56334B35D /* EngineRouter.swift */,
 				BEA2E128D92D8A190173D195 /* GlobalHotkeyManager.swift */,
 				F66405EA35DFEF8CD0368BAF /* LegacyHidingStateMachine.swift */,
@@ -264,6 +272,7 @@
 				23C85AA6B2A52990046F51D6 /* MenuBarEngine.swift */,
 				30B27A1E55DC6D1F198E22FB /* MenuBarItem.swift */,
 				2DD40884310E72E944E56003 /* ModernMenuBarEngine.swift */,
+				02AA0F506A46F81A7E70EC28 /* PreferencesStore.swift */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -445,6 +454,7 @@
 			files = (
 				DA86C056AC51645DCDE770AB /* Milestone1Tests.swift in Sources */,
 				2BF4310F97B22000715ED06D /* Milestone2Tests.swift in Sources */,
+				9653646CF5051488BA60FCFA /* Milestone3Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -453,6 +463,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7440589CB9B5943AC9D443F7 /* CaptureModule.swift in Sources */,
+				A1EC4A6B5E12121AA753C815 /* ControlCenterConfigStore.swift in Sources */,
 				01A6655F864AE3B3AB7DEF83 /* EngineRouter.swift in Sources */,
 				C465AC00471FE046D52AF059 /* GlobalHotkeyManager.swift in Sources */,
 				35DD4F5776B471BA0D85377F /* LegacyHidingStateMachine.swift in Sources */,
@@ -461,6 +472,7 @@
 				7AE9718908E3E3534F725857 /* MenuBarItem.swift in Sources */,
 				384C57B2408D3A26A3176F03 /* ModernMenuBarEngine.swift in Sources */,
 				A21E3472FA13D4B07FE00C0B /* PermissionManager.swift in Sources */,
+				2CF57F99ACEFC60787220A9E /* PreferencesStore.swift in Sources */,
 				A6E00123E6668B75282A5934 /* ProxyModule.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

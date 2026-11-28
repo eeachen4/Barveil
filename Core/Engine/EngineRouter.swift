@@ -21,13 +21,25 @@ public enum EngineRouter {
     /// Instantiates the concrete engine matching the provided (or current) macOS major version.
     @MainActor
     public static func makeEngine(
-        majorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        majorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion,
+        preferencesStore: PreferencesStore? = nil
     ) -> any MenuBarEngine {
+        let store = preferencesStore ?? PreferencesStore()
         switch engineKind(forMajorVersion: majorVersion) {
         case .legacy:
-            return LegacyMenuBarEngine()
+            let prefs = store.preferences
+            let stateMachine = LegacyHidingStateMachine(
+                isHidden: false,
+                autoCollapseEnabled: prefs.autoCollapseEnabled,
+                autoCollapseDelay: prefs.autoCollapseDelay,
+                autoExpandOnExternalDisplay: prefs.autoExpandOnExternalDisplay
+            )
+            let engine = LegacyMenuBarEngine(stateMachine: stateMachine)
+            engine.expandMode = prefs.expandMode
+            engine.hotkeyDescriptor = prefs.hotkey
+            return engine
         case .modern:
-            return ModernMenuBarEngine()
+            return ModernMenuBarEngine(preferencesStore: store)
         }
     }
 }
