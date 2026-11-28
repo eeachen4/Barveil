@@ -5,6 +5,8 @@
 [![Swift](https://img.shields.io/badge/Swift-5.10%2B-orange.svg)](https://swift.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+English | [简体中文](README_CN.md)
+
 Native macOS menu bar icon manager (`com.barveil.app`) built with **Swift + AppKit + SwiftUI** (macOS 14.0+).
 
 Barveil hides and organizes menu bar icons with a dual-engine architecture (macOS 14–26 & macOS 27+), provides an Ice Bar-style frosted floating bar preview for notched Macs, and lets you replace third-party menu bar icons with custom SF Symbols or PNG/SVG proxy icons — **without requiring Screen Recording permission for core functionality**.

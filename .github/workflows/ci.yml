@@ -33,8 +33,8 @@ jobs:
             exit 1
           fi
           plutil -lint Resources/Info.plist Resources/Barveil.entitlements
-          plutil -p Resources/Info.plist | grep -q '"LSUIElement" => true'
-          plutil -p Resources/Barveil.entitlements | grep -q '"com.apple.security.app-sandbox" => false'
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' Resources/Info.plist)" = "true"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' Resources/Barveil.entitlements)" = "false"
 
       - name: SwiftPM build
         run: swift build
@@ -54,4 +54,6 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
           lipo -info build/ci-dd/Build/Products/Release/Barveil.app/Contents/MacOS/Barveil
-          plutil -p build/ci-dd/Build/Products/Release/Barveil.app/Contents/Info.plist | grep -q '"CFBundleIdentifier" => "com.barveil.app"'
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/ci-dd/Build/Products/Release/Barveil.app/Contents/Info.plist)" = "com.barveil.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' build/ci-dd/Build/Products/Release/Barveil.app/Contents/Info.plist)" = "true"
+          test -f build/ci-dd/Build/Products/Release/Barveil.app/Contents/Resources/AppIcon.icns
