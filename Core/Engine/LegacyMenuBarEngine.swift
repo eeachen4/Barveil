@@ -14,7 +14,13 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
     @Published public private(set) var isHidden: Bool = false
 
     public private(set) var stateMachine: LegacyHidingStateMachine
-    public var expandMode: ExpandMode = .inline
+    public var expandMode: ExpandMode = .inline {
+        didSet {
+            if isStarted, expandMode == .floatingBar, !stateMachine.isHidden, !stateMachine.isSuspendedForExternalDisplay {
+                try? setHidden(true)
+            }
+        }
+    }
     public var hotkeyDescriptor: HotkeyDescriptor = .defaultToggle {
         didSet {
             if isStarted {
@@ -102,8 +108,9 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
         if let sepID = separatorWindowID {
             excluded.insert(sepID)
         }
+        let separatorBoundaryX = separatorScreenFrame.map { isHidden ? $0.maxX : $0.minX }
         let scanned = scanner.scanAllItems(
-            separatorMinX: separatorScreenFrame?.minX,
+            separatorMinX: separatorBoundaryX,
             excludedWindowIDs: excluded
         )
         if !scanned.isEmpty {

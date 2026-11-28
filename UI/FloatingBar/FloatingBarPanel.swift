@@ -10,6 +10,7 @@ public final class FloatingBarPanel: NSPanel {
 
     private var outsideClickMonitor: Any?
     private var localKeyMonitor: Any?
+    private var anchorButtonFrame: CGRect = .zero
     private var isDismissing: Bool = false
 
     public init(rootView: FloatingBarView) {
@@ -72,6 +73,7 @@ public final class FloatingBarPanel: NSPanel {
     /// Presents the panel anchored `6pt` below `anchorFrame` with screen edge overflow clamping.
     public func present(anchoredTo anchorFrame: CGRect, on screen: NSScreen? = NSScreen.main) {
         isDismissing = false
+        anchorButtonFrame = anchorFrame
         let targetScreen = screen ?? NSScreen.main
         let screenBounds = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let panelRect = FloatingBarLayout.panelFrame(
@@ -122,11 +124,17 @@ public final class FloatingBarPanel: NSPanel {
     private func installDismissMonitors() {
         removeDismissMonitors()
 
-        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                if event.type == .keyDown {
+                    if event.keyCode == 53 {
+                        self.dismissAnimated()
+                    }
+                    return
+                }
                 let mouseLoc = NSEvent.mouseLocation
-                if !self.frame.contains(mouseLoc) {
+                if !self.frame.contains(mouseLoc), !self.anchorButtonFrame.contains(mouseLoc) {
                     self.dismissAnimated()
                 }
             }
@@ -140,7 +148,7 @@ public final class FloatingBarPanel: NSPanel {
             }
             if event.type == .leftMouseDown || event.type == .rightMouseDown {
                 let screenPoint = NSEvent.mouseLocation
-                if !self.frame.contains(screenPoint) {
+                if !self.frame.contains(screenPoint), !self.anchorButtonFrame.contains(screenPoint) {
                     self.dismissAnimated()
                 }
             }

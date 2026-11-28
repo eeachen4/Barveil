@@ -11,6 +11,25 @@ Barveil hides and organizes menu bar icons with a dual-engine architecture (macO
 
 ---
 
+## Install via Homebrew
+
+```bash
+brew install --cask eeachen4/tap/barveil
+```
+
+> **Note for self-signed pre-releases**: If macOS Gatekeeper blocks the first launch, run:
+> ```bash
+> xattr -cr /Applications/Barveil.app
+> ```
+
+To upgrade later:
+
+```bash
+brew upgrade --cask barveil
+```
+
+---
+
 ## Key Features
 
 - **Dual-Engine Architecture (Automatic OS Routing)**

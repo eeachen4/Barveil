@@ -1,24 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Barveil Universal Release Build, Code Signing, and Notarization Script
-# Produces a Universal Binary (arm64 + x86_64) Release build of Barveil.app.
+# Barveil Universal Release Build, Code Signing, Notarization, and DMG Script
+# Produces a Universal Binary (arm64 + x86_64) Release build of Barveil.app,
+# optional DMG with Applications symlink, and SHA256SUMS.txt.
 #
 # Optional Environment Variables for Distribution:
 #   SIGNING_IDENTITY   e.g. "Developer ID Application: Your Name (TEAMID)"
 #   NOTARY_PROFILE     Keychain profile created via `xcrun notarytool store-credentials`
-#   CREATE_DMG         Set to "1" to package a compressed DMG in dist/
+#   CREATE_DMG         Set to "1" to package a compressed DMG + SHA256SUMS.txt in dist/
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${ROOT_DIR}/build/release"
 DERIVED_DATA="${BUILD_DIR}/DerivedData"
 DIST_DIR="${ROOT_DIR}/dist"
 APP_NAME="Barveil"
-BUNDLE_ID="com.barveil.app"
 ENTITLEMENTS="${ROOT_DIR}/Resources/Barveil.entitlements"
 APP_PATH="${DIST_DIR}/${APP_NAME}.app"
-ZIP_PATH="${DIST_DIR}/${APP_NAME}-Universal.zip"
-DMG_PATH="${DIST_DIR}/${APP_NAME}-Universal.dmg"
 
 echo "==> [1/5] Preparing project & directories..."
 mkdir -p "${BUILD_DIR}" "${DIST_DIR}"
@@ -41,7 +39,7 @@ XCODEBUILD_ARGS=(
 )
 
 if [[ -z "${SIGNING_IDENTITY:-}" ]]; then
-    echo "    SIGNING_IDENTITY not set: building unsigned/ad-hoc local Release bundle."
+    echo "    SIGNING_IDENTITY not set: building ad-hoc signed local Release bundle."
     XCODEBUILD_ARGS+=(CODE_SIGNING_ALLOWED=NO)
 fi
 
@@ -56,7 +54,12 @@ fi
 rm -rf "${APP_PATH}"
 cp -R "${BUILT_APP}" "${APP_PATH}"
 
-echo "==> [3/5] Verifying Universal Binary architectures..."
+VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "${APP_PATH}/Contents/Info.plist")"
+ZIP_PATH="${DIST_DIR}/${APP_NAME}-${VERSION}-universal.zip"
+DMG_PATH="${DIST_DIR}/${APP_NAME}-${VERSION}-universal.dmg"
+SUMS_PATH="${DIST_DIR}/SHA256SUMS.txt"
+
+echo "==> [3/5] Verifying Universal Binary architectures (v${VERSION})..."
 BINARY_PATH="${APP_PATH}/Contents/MacOS/${APP_NAME}"
 lipo -info "${BINARY_PATH}"
 
@@ -75,9 +78,14 @@ if [[ -n "${SIGNING_IDENTITY:-}" ]]; then
     codesign --verify --deep --strict --verbose=2 "${APP_PATH}"
     spctl --assess --type execute --verbose "${APP_PATH}" || true
 else
-    echo "    Skipping Developer ID signing (export SIGNING_IDENTITY to enable)."
-    # Ad-hoc signature template for local verification:
-    # codesign --force --deep --entitlements "${ENTITLEMENTS}" --sign - "${APP_PATH}"
+    echo "    Applying ad-hoc signature with entitlements (export SIGNING_IDENTITY for Developer ID signing)."
+    codesign \
+        --force \
+        --deep \
+        --entitlements "${ENTITLEMENTS}" \
+        --sign - \
+        "${APP_PATH}"
+    codesign --verify --deep --strict "${APP_PATH}"
 fi
 
 echo "==> [5/5] Notarization & Packaging..."
@@ -96,20 +104,28 @@ if [[ -n "${SIGNING_IDENTITY:-}" && -n "${NOTARY_PROFILE:-}" ]]; then
     xcrun stapler validate "${APP_PATH}"
 else
     echo "    Skipping notarization (export both SIGNING_IDENTITY and NOTARY_PROFILE to enable)."
-    echo "    Example setup:"
-    echo "      xcrun notarytool store-credentials \"BarveilNotary\" --apple-id \"you@example.com\" --team-id \"TEAMID\" --password \"app-specific-password\""
-    echo "      SIGNING_IDENTITY=\"Developer ID Application: Your Name (TEAMID)\" NOTARY_PROFILE=\"BarveilNotary\" ./scripts/build_release.sh"
 fi
 
 if [[ "${CREATE_DMG:-0}" == "1" ]]; then
     echo "    Creating compressed DMG at ${DMG_PATH}..."
-    rm -f "${DMG_PATH}"
+    STAGING_DIR="${BUILD_DIR}/dmg-staging"
+    rm -rf "${STAGING_DIR}" "${DMG_PATH}"
+    mkdir -p "${STAGING_DIR}"
+    cp -R "${APP_PATH}" "${STAGING_DIR}/"
+    ln -s /Applications "${STAGING_DIR}/Applications"
+
     hdiutil create \
-        -volname "${APP_NAME}" \
-        -srcfolder "${APP_PATH}" \
+        -volname "${APP_NAME} ${VERSION}" \
+        -srcfolder "${STAGING_DIR}" \
         -ov \
         -format UDZO \
         "${DMG_PATH}"
+
+    rm -rf "${STAGING_DIR}"
+
+    (cd "${DIST_DIR}" && shasum -a 256 "$(basename "${DMG_PATH}")" > "${SUMS_PATH}")
+    echo "    Checksums written to ${SUMS_PATH}:"
+    cat "${SUMS_PATH}"
 fi
 
 echo "==> Done! Release app bundle: ${APP_PATH}"

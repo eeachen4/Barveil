@@ -10,6 +10,7 @@ public final class FloatingBarController {
     private let captureService = MenuBarCaptureService()
     private let clickForwarder = FloatingBarClickForwarder()
     private var panel: FloatingBarPanel?
+    private var lastDismissDate: Date = .distantPast
 
     public var isVisible: Bool {
         panel?.isVisible ?? false
@@ -23,6 +24,11 @@ public final class FloatingBarController {
     ) {
         if let panel, panel.isVisible {
             panel.dismissAnimated()
+            return
+        }
+
+        // Prevent immediate reopen when toggle button click also triggered click-outside dismissal.
+        if Date().timeIntervalSince(lastDismissDate) < 0.25 {
             return
         }
 
@@ -41,14 +47,21 @@ public final class FloatingBarController {
     ) async {
         guard let toggleFrame = engine.toggleButtonScreenFrame else { return }
 
-        let separatorX = engine.separatorScreenFrame?.minX ?? toggleFrame.minX
+        // Use separator's right edge (`maxX`) when collapsed (10_000 pt width extends left)
+        // and `minX` when expanded so hidden items strictly to the left of the divider are always matched.
+        let separatorBoundaryX: CGFloat
+        if let sepFrame = engine.separatorScreenFrame {
+            separatorBoundaryX = engine.isHidden ? sepFrame.maxX : sepFrame.minX
+        } else {
+            separatorBoundaryX = toggleFrame.minX
+        }
         var excluded: Set<CGWindowID> = []
         if let sepID = engine.separatorWindowID {
             excluded.insert(sepID)
         }
 
         let hiddenItems = scanner.scanHiddenItems(
-            separatorMinX: separatorX,
+            separatorMinX: separatorBoundaryX,
             excludedWindowIDs: excluded
         )
 
@@ -96,6 +109,7 @@ public final class FloatingBarController {
 
         let newPanel = FloatingBarPanel(rootView: view)
         newPanel.onDismiss = { [weak self] in
+            self?.lastDismissDate = Date()
             self?.captureService.clearCache()
             self?.panel = nil
         }
