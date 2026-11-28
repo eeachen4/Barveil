@@ -299,8 +299,10 @@ public final class ProxyIconManager: NSObject, ObservableObject {
         let handle = statusItemFactory(
             config,
             { [weak self] in
-                guard let self, let liveConfig = self.configs.first(where: { $0.id == configID }) else { return }
-                _ = self.eventForwarder.handleLeftClick(for: liveConfig)
+                Task { @MainActor [weak self] in
+                    guard let self, let liveConfig = self.configs.first(where: { $0.id == configID }) else { return }
+                    _ = await self.eventForwarder.handleLeftClick(for: liveConfig)
+                }
             },
             { [weak self] in
                 guard let self,

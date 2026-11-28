@@ -9,6 +9,7 @@ public enum EventForwardOutcome: Equatable, Sendable {
     case forwardedViaSyntheticClick
     case activatedApp
     case openedURL(URL)
+    case ignoredReentrantClick
     case appNotRunning
     case failed(String)
 }
@@ -32,17 +33,20 @@ public struct ExtrasMenuBarItemCandidate: Equatable, Sendable {
 @MainActor
 public final class EventForwarder {
     public typealias AccessibilityActionHandler = @MainActor (pid_t, ProxyIconConfig) -> Bool
-    public typealias SyntheticClickFallbackHandler = @MainActor (ProxyIconConfig) -> Bool
+    public typealias SyntheticClickFallbackHandler = @MainActor (ProxyIconConfig) async -> Bool
     public typealias AppActivationHandler = @MainActor (String) -> Bool
     public typealias URLOpenHandler = @MainActor (URL) -> Bool
     public typealias RunningPIDProvider = @MainActor (String) -> pid_t?
+
+    public private(set) var isForwardingProxyClick: Bool = false
 
     private let accessibilityActionHandler: AccessibilityActionHandler
     private var syntheticClickFallbackHandler: SyntheticClickFallbackHandler
     private let appActivationHandler: AppActivationHandler
     private let urlOpenHandler: URLOpenHandler
     private let runningPIDProvider: RunningPIDProvider
-    private var postSyntheticCollapseMonitor: Any?
+    nonisolated(unsafe) private var postSyntheticCollapseMonitor: Any?
+    nonisolated(unsafe) private var pendingCollapseTask: Task<Void, Never>?
 
     public init(
         accessibilityActionHandler: AccessibilityActionHandler? = nil,
@@ -60,12 +64,22 @@ public final class EventForwarder {
         }
     }
 
-    /// Configures the intermediate fallback layer ("temporarily expand -> locate original bounds -> synthesize CGEvent click -> warp cursor back -> collapse after menu dismissal")
+    deinit {
+        if let monitor = postSyntheticCollapseMonitor {
+            NSEvent.removeMonitor(monitor)
+            postSyntheticCollapseMonitor = nil
+        }
+        pendingCollapseTask?.cancel()
+    }
+
+    /// Configures the intermediate async fallback layer ("temporarily expand -> await settle -> locate original bounds ->
+    /// synthesize CGEvent click -> warp cursor back -> collapse after menu dismissal")
     /// used when `AXExtrasMenuBar` is unavailable or fails (common on macOS 26+ remote proxies and Electron apps).
     public func configureSyntheticClickFallback(
         temporarilyExpand: @escaping @MainActor () -> Bool,
         locateTargetFrame: @escaping @MainActor (ProxyIconConfig) -> CGRect?,
         collapseAfterMenuClosed: @escaping @MainActor () -> Void,
+        expandSettleNanoseconds: UInt64 = 60_000_000,
         syntheticClickPerformer: @escaping @MainActor (CGPoint) -> Bool = { point in
             FloatingBarClickForwarder.defaultSyntheticClick(at: point, button: .left)
         },
@@ -77,17 +91,41 @@ public final class EventForwarder {
     ) {
         self.syntheticClickFallbackHandler = { [weak self] config in
             guard let self else { return false }
+            self.disarmCollapseMonitor()
+
             let savedCursor = cursorLocationReader()
             let didExpand = temporarilyExpand()
+            var needsRollbackCollapse = didExpand
+
+            defer {
+                if needsRollbackCollapse {
+                    collapseAfterMenuClosed()
+                }
+            }
+
+            if didExpand, expandSettleNanoseconds > 0 {
+                do {
+                    try await Task.sleep(nanoseconds: expandSettleNanoseconds)
+                } catch {
+                    if let savedCursor {
+                        cursorWarper(savedCursor)
+                    }
+                    return false
+                }
+            }
+
+            guard !Task.isCancelled else {
+                if let savedCursor {
+                    cursorWarper(savedCursor)
+                }
+                return false
+            }
 
             guard let targetFrame = locateTargetFrame(config),
                   targetFrame.width > 0,
                   targetFrame.height > 0 else {
                 if let savedCursor {
                     cursorWarper(savedCursor)
-                }
-                if didExpand {
-                    collapseAfterMenuClosed()
                 }
                 return false
             }
@@ -99,33 +137,37 @@ public final class EventForwarder {
             }
 
             if didClick {
+                needsRollbackCollapse = false
                 if didExpand {
                     self.armCollapseAfterMenuDismissal(collapseAfterMenuClosed)
                 }
                 return true
             } else {
-                if didExpand {
-                    collapseAfterMenuClosed()
-                }
                 return false
             }
         }
     }
 
-    /// Dispatches a left-click according to `config.clickAction`.
+    /// Dispatches a left-click according to `config.clickAction` with re-entrancy protection.
     /// For `.forwardToOriginal`:
     /// 1. Prefer Accessibility (`AXUIElement` with exact title/index matching).
-    /// 2. Intermediate fallback: temporarily expand -> locate original icon -> synthesize `CGEvent` click -> warp cursor back.
+    /// 2. Intermediate fallback: temporarily expand -> async settle -> locate original icon -> synthesize `CGEvent` click -> warp cursor back.
     /// 3. Final fallback: `NSRunningApplication.activate()`.
     @discardableResult
-    public func handleLeftClick(for config: ProxyIconConfig) -> EventForwardOutcome {
+    public func handleLeftClick(for config: ProxyIconConfig) async -> EventForwardOutcome {
+        guard !isForwardingProxyClick else {
+            return .ignoredReentrantClick
+        }
+        isForwardingProxyClick = true
+        defer { isForwardingProxyClick = false }
+
         switch config.clickAction {
         case .forwardToOriginal:
             if let pid = runningPIDProvider(config.targetBundleID),
                accessibilityActionHandler(pid, config) {
                 return .forwardedViaAccessibility
             }
-            if syntheticClickFallbackHandler(config) {
+            if await syntheticClickFallbackHandler(config) {
                 return .forwardedViaSyntheticClick
             }
             if appActivationHandler(config.targetBundleID) {
@@ -231,11 +273,13 @@ public final class EventForwarder {
             kAXExtrasMenuBarAttribute as CFString,
             &extrasBarRef
         )
-        guard barStatus == .success, let extrasBarRef else {
+        guard barStatus == .success,
+              let extrasBarRef,
+              CFGetTypeID(extrasBarRef) == AXUIElementGetTypeID() else {
             return false
         }
 
-        let extrasBar = extrasBarRef as! AXUIElement
+        let extrasBar = unsafeBitCast(extrasBarRef, to: AXUIElement.self)
         var childrenRef: CFTypeRef?
         let childrenStatus = AXUIElementCopyAttributeValue(
             extrasBar,
@@ -297,19 +341,45 @@ public final class EventForwarder {
         return valueRef as? String
     }
 
-    private func armCollapseAfterMenuDismissal(_ collapseHandler: @escaping @MainActor () -> Void) {
+    private func disarmCollapseMonitor() {
         if let existing = postSyntheticCollapseMonitor {
             NSEvent.removeMonitor(existing)
             postSyntheticCollapseMonitor = nil
         }
-        postSyntheticCollapseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                if let monitor = self?.postSyntheticCollapseMonitor {
-                    NSEvent.removeMonitor(monitor)
-                    self?.postSyntheticCollapseMonitor = nil
+        pendingCollapseTask?.cancel()
+        pendingCollapseTask = nil
+    }
+
+    private func armCollapseAfterMenuDismissal(_ collapseHandler: @escaping @MainActor () -> Void) {
+        disarmCollapseMonitor()
+
+        var didTrigger = false
+        postSyntheticCollapseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
+            guard FloatingBarClickForwarder.shouldTriggerMenuDismissCollapse(
+                eventType: event.type,
+                keyCode: event.keyCode
+            ) else {
+                return
+            }
+            guard !didTrigger else { return }
+            didTrigger = true
+
+            if let self, let monitor = self.postSyntheticCollapseMonitor {
+                self.postSyntheticCollapseMonitor = nil
+                NSEvent.removeMonitor(monitor)
+            }
+
+            guard let self else { return }
+            self.pendingCollapseTask?.cancel()
+            self.pendingCollapseTask = Task { @MainActor [weak self] in
+                do {
+                    try await Task.sleep(nanoseconds: 250_000_000)
+                    guard !Task.isCancelled else { return }
+                    self?.pendingCollapseTask = nil
+                    collapseHandler()
+                } catch {
+                    return
                 }
-                try? await Task.sleep(nanoseconds: 250_000_000)
-                collapseHandler()
             }
         }
     }

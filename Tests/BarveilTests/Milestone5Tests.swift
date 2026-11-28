@@ -182,7 +182,7 @@ final class Milestone5Tests: XCTestCase {
     }
 
     @MainActor
-    func testEventForwarderDispatchesAllClickActionsAndFallbacks() {
+    func testEventForwarderDispatchesAllClickActionsAndFallbacks() async {
         var axShouldSucceed = true
         var syntheticShouldSucceed = false
         var activatedBundles: [String] = []
@@ -207,18 +207,21 @@ final class Milestone5Tests: XCTestCase {
             customIconType: .sfSymbol("circle"),
             clickAction: .forwardToOriginal
         )
-        XCTAssertEqual(forwarder.handleLeftClick(for: forwardConfig), .forwardedViaAccessibility)
+        let axOutcome = await forwarder.handleLeftClick(for: forwardConfig)
+        XCTAssertEqual(axOutcome, .forwardedViaAccessibility)
         XCTAssertTrue(activatedBundles.isEmpty)
 
         // AX failure tries intermediate synthetic click fallback first.
         axShouldSucceed = false
         syntheticShouldSucceed = true
-        XCTAssertEqual(forwarder.handleLeftClick(for: forwardConfig), .forwardedViaSyntheticClick)
+        let syntheticOutcome = await forwarder.handleLeftClick(for: forwardConfig)
+        XCTAssertEqual(syntheticOutcome, .forwardedViaSyntheticClick)
         XCTAssertTrue(activatedBundles.isEmpty)
 
         // Both AX and synthetic click fail -> final fallback to app activation.
         syntheticShouldSucceed = false
-        XCTAssertEqual(forwarder.handleLeftClick(for: forwardConfig), .activatedApp)
+        let fallbackOutcome = await forwarder.handleLeftClick(for: forwardConfig)
+        XCTAssertEqual(fallbackOutcome, .activatedApp)
         XCTAssertEqual(activatedBundles, ["com.example.one"])
 
         // Direct activateApp action.
@@ -227,7 +230,8 @@ final class Milestone5Tests: XCTestCase {
             customIconType: .sfSymbol("square"),
             clickAction: .activateApp
         )
-        XCTAssertEqual(forwarder.handleLeftClick(for: activateConfig), .activatedApp)
+        let activateOutcome = await forwarder.handleLeftClick(for: activateConfig)
+        XCTAssertEqual(activateOutcome, .activatedApp)
         XCTAssertEqual(activatedBundles, ["com.example.one", "com.example.two"])
 
         // Deep link URL action.
@@ -236,7 +240,7 @@ final class Milestone5Tests: XCTestCase {
             customIconType: .sfSymbol("link"),
             clickAction: .openURL("raycast://extensions")
         )
-        let urlOutcome = forwarder.handleLeftClick(for: urlConfig)
+        let urlOutcome = await forwarder.handleLeftClick(for: urlConfig)
         XCTAssertEqual(urlOutcome, .openedURL(URL(string: "raycast://extensions")!))
         XCTAssertEqual(openedURLs.map(\.absoluteString), ["raycast://extensions"])
 
@@ -245,9 +249,9 @@ final class Milestone5Tests: XCTestCase {
         let menu = forwarder.makeContextMenu(
             for: forwardConfig,
             target: dummyTarget,
-            changeIconAction: #selector(NSObject.description),
-            restoreOriginalAction: #selector(NSObject.description),
-            openSettingsAction: #selector(NSObject.description)
+            changeIconAction: #selector(getter: NSObject.description),
+            restoreOriginalAction: #selector(getter: NSObject.description),
+            openSettingsAction: #selector(getter: NSObject.description)
         )
         let titles = menu.items.map(\.title)
         XCTAssertTrue(titles.contains("Change Icon…"))
@@ -303,7 +307,7 @@ final class Milestone5Tests: XCTestCase {
     }
 
     @MainActor
-    func testEventForwarderConfiguredSyntheticFallbackExpandsClicksWarpsAndRecovers() {
+    func testEventForwarderConfiguredSyntheticFallbackExpandsClicksWarpsAndRecovers() async {
         var expandCount = 0
         var collapseCount = 0
         var clickedPoints: [CGPoint] = []
@@ -329,6 +333,7 @@ final class Milestone5Tests: XCTestCase {
             collapseAfterMenuClosed: {
                 collapseCount += 1
             },
+            expandSettleNanoseconds: 40_000_000,
             syntheticClickPerformer: { point in
                 clickedPoints.append(point)
                 return true
@@ -343,16 +348,26 @@ final class Milestone5Tests: XCTestCase {
             clickAction: .forwardToOriginal
         )
 
-        // Success path: expands -> clicks target center -> warps cursor back -> does not fall back to activateApp.
-        XCTAssertEqual(forwarder.handleLeftClick(for: config), .forwardedViaSyntheticClick)
+        // Rapid re-entrant click while the first async settle sleep is in-flight must be ignored cleanly.
+        let firstTask = Task { @MainActor in
+            await forwarder.handleLeftClick(for: config)
+        }
+        try? await Task.sleep(nanoseconds: 10_000_000)
+        let reentrantOutcome = await forwarder.handleLeftClick(for: config)
+        let firstOutcome = await firstTask.value
+
+        XCTAssertEqual(reentrantOutcome, .ignoredReentrantClick)
+        XCTAssertEqual(firstOutcome, .forwardedViaSyntheticClick)
+        XCTAssertFalse(forwarder.isForwardingProxyClick)
         XCTAssertEqual(expandCount, 1)
         XCTAssertEqual(clickedPoints, [CGPoint(x: 912, y: 12)])
         XCTAssertEqual(warpedPoints, [CGPoint(x: 320, y: 240)])
         XCTAssertTrue(activatedBundles.isEmpty)
 
-        // Missing target frame: collapses immediately, restores cursor, and falls back to activateApp.
+        // Missing target frame: collapses immediately via defer, restores cursor, and falls back to activateApp.
         targetFrame = nil
-        XCTAssertEqual(forwarder.handleLeftClick(for: config), .activatedApp)
+        let missingOutcome = await forwarder.handleLeftClick(for: config)
+        XCTAssertEqual(missingOutcome, .activatedApp)
         XCTAssertEqual(expandCount, 2)
         XCTAssertEqual(collapseCount, 1)
         XCTAssertEqual(warpedPoints.count, 2)

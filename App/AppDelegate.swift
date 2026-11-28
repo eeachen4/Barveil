@@ -70,8 +70,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 temporarilyExpand: { [weak legacyEngine] in
                     guard let legacyEngine, legacyEngine.isHidden else { return false }
                     try? legacyEngine.setHidden(false)
-                    // Allow WindowServer a brief frame to restore status item coordinates.
-                    RunLoop.current.run(until: Date().addingTimeInterval(0.06))
                     return true
                 },
                 locateTargetFrame: { [weak legacyEngine] config in
