@@ -158,7 +158,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             self.settingsWindow = window
         }
 
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 

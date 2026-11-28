@@ -1,14 +1,15 @@
-import BarveilCore
-import BarveilUI
-import SwiftUI
+import AppKit
 
+/// Pure AppKit entry point so `AppDelegate` is the single owner of `settingsWindow`
+/// creation, reuse, and activation without a conflicting SwiftUI `Settings` scene.
 @main
-struct BarveilApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+@MainActor
+enum BarveilApp {
+    private static let appDelegate = AppDelegate()
 
-    var body: some Scene {
-        Settings {
-            SettingsView(viewModel: appDelegate.ensureSettingsViewModel())
-        }
+    static func main() {
+        let application = NSApplication.shared
+        application.delegate = appDelegate
+        application.run()
     }
 }
