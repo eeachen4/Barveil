@@ -1,7 +1,10 @@
+import AppKit
 import CoreGraphics
 import Foundation
+import os
 import XCTest
 @testable import BarveilCore
+@testable import BarveilUI
 
 final class Milestone4Tests: XCTestCase {
     func testWindowScannerFiltersStatusLevelExcludesOwnPIDAndSelectsLeftOfSeparator() {
@@ -336,5 +339,222 @@ final class Milestone4Tests: XCTestCase {
         XCTAssertEqual(events, ["ax_attempt", "expand", "synthetic_right", "warp_back"])
         XCTAssertEqual(clickedPoint, CGPoint(x: 1010, y: 12))
         XCTAssertEqual(warpedPoint, originalCursor)
+    }
+
+    @MainActor
+    func testClickForwarderOnlyCollapsesOnEscapeKeyAndRemovesMonitorSynchronously() async throws {
+        let item = MenuBarItem(
+            id: "com.example.app:esc",
+            bundleIdentifier: "com.example.app",
+            appName: "Example",
+            section: .hidden,
+            windowID: 10,
+            frame: CGRect(x: 900, y: 0, width: 24, height: 24),
+            pid: 557
+        )
+
+        var capturedHandler: ((NSEvent) -> Void)?
+        var installedCount = 0
+        let removedCount = OSAllocatedUnfairLock(initialState: 0)
+        var collapseCount = 0
+
+        let forwarder = FloatingBarClickForwarder(
+            accessibilityTrigger: { _, _ in false },
+            syntheticClickPerformer: { _, _ in true },
+            cursorLocationReader: { CGPoint(x: 100, y: 100) },
+            cursorWarper: { _ in },
+            monitorInstaller: { _, handler in
+                installedCount += 1
+                capturedHandler = handler
+                return "mock-monitor-token"
+            },
+            monitorRemover: { _ in
+                removedCount.withLock { $0 += 1 }
+            },
+            expandSettleNanoseconds: 0,
+            collapseGraceNanoseconds: 0
+        )
+
+        let result = await forwarder.forwardClick(
+            on: item,
+            button: .left,
+            temporarilyExpand: {},
+            resolveUpdatedFrame: { item.frame },
+            collapseAfterMenuClosed: { collapseCount += 1 }
+        )
+        XCTAssertEqual(result, .forwardedViaSyntheticClick)
+        XCTAssertEqual(installedCount, 1)
+        XCTAssertEqual(removedCount.withLock { $0 }, 0)
+
+        let handler = try XCTUnwrap(capturedHandler)
+
+        // Non-Escape keyDown (e.g. 'a' keyCode 0, Return keyCode 36) MUST NOT collapse or remove monitor.
+        let letterEvent = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "a",
+            charactersIgnoringModifiers: "a",
+            isARepeat: false,
+            keyCode: 0
+        ))
+        let returnEvent = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "\r",
+            charactersIgnoringModifiers: "\r",
+            isARepeat: false,
+            keyCode: 36
+        ))
+        handler(letterEvent)
+        handler(returnEvent)
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertEqual(removedCount.withLock { $0 }, 0)
+        XCTAssertEqual(collapseCount, 0)
+
+        // Escape keyDown (keyCode 53) MUST synchronously remove monitor and trigger collapse exactly once even if fired twice.
+        let escEvent = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "\u{1B}",
+            charactersIgnoringModifiers: "\u{1B}",
+            isARepeat: false,
+            keyCode: 53
+        ))
+        handler(escEvent)
+        XCTAssertEqual(removedCount.withLock { $0 }, 1, "Monitor must be removed synchronously on first Escape event")
+        handler(escEvent)
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertEqual(removedCount.withLock { $0 }, 1)
+        XCTAssertEqual(collapseCount, 1, "Duplicate events must not fire collapseHandler twice")
+    }
+
+    @MainActor
+    func testClickForwarderCancelsPreviousInFlightClickOnRapidSecondClick() async {
+        let firstItem = MenuBarItem(
+            id: "com.example.first:1",
+            bundleIdentifier: "com.example.first",
+            appName: "First",
+            section: .hidden,
+            windowID: 11,
+            frame: CGRect(x: 800, y: 0, width: 24, height: 24),
+            pid: 601
+        )
+        let secondItem = MenuBarItem(
+            id: "com.example.second:2",
+            bundleIdentifier: "com.example.second",
+            appName: "Second",
+            section: .hidden,
+            windowID: 12,
+            frame: CGRect(x: 840, y: 0, width: 24, height: 24),
+            pid: 602
+        )
+
+        var clickedPoints: [CGPoint] = []
+        let forwarder = FloatingBarClickForwarder(
+            accessibilityTrigger: { _, _ in false },
+            syntheticClickPerformer: { point, _ in
+                clickedPoints.append(point)
+                return true
+            },
+            cursorLocationReader: { CGPoint(x: 50, y: 50) },
+            cursorWarper: { _ in },
+            monitorInstaller: { _, _ in "token" },
+            monitorRemover: { _ in },
+            expandSettleNanoseconds: 120_000_000,
+            collapseGraceNanoseconds: 0
+        )
+
+        let firstTask = Task { @MainActor in
+            await forwarder.forwardClick(
+                on: firstItem,
+                button: .left,
+                temporarilyExpand: {},
+                resolveUpdatedFrame: { firstItem.frame },
+                collapseAfterMenuClosed: {}
+            )
+        }
+
+        // Let the first task enter its settle sleep, then rapidly click a second icon.
+        try? await Task.sleep(nanoseconds: 25_000_000)
+
+        let secondResult = await forwarder.forwardClick(
+            on: secondItem,
+            button: .left,
+            temporarilyExpand: {},
+            resolveUpdatedFrame: { secondItem.frame },
+            collapseAfterMenuClosed: {}
+        )
+        let firstResult = await firstTask.value
+
+        XCTAssertEqual(firstResult, .cancelled)
+        XCTAssertEqual(secondResult, .forwardedViaSyntheticClick)
+        XCTAssertEqual(clickedPoints, [CGPoint(x: 852, y: 12)])
+    }
+
+    @MainActor
+    func testFloatingBarControllerRapidToggleCancellationRestoresHiddenState() async throws {
+        let engine = LegacyMenuBarEngine(stateMachine: LegacyHidingStateMachine(isHidden: true))
+        XCTAssertTrue(engine.isHidden)
+
+        var presentedCount = 0
+        let offDisplayHiddenItem = MenuBarItem(
+            id: "com.example.hidden:99",
+            bundleIdentifier: "com.example.hidden",
+            appName: "HiddenApp",
+            section: .hidden,
+            windowID: 99,
+            frame: CGRect(x: -200, y: 0, width: 24, height: 24),
+            pid: 700
+        )
+
+        let controller = FloatingBarController(
+            screenRecordingGrantedProvider: { true },
+            toggleFrameProvider: { _ in CGRect(x: 1100, y: 944, width: 28, height: 24) },
+            hiddenItemsScanner: { _, _ in [offDisplayHiddenItem] },
+            rawWindowsProvider: { [] },
+            captureBatchPerformer: { items, _ in
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                return FloatingBarCaptureBatch(
+                    items: items.map {
+                        CapturedMenuBarItem(
+                            item: $0,
+                            snapshot: nil,
+                            fallbackIcon: NSImage(),
+                            usedFallback: true
+                        )
+                    },
+                    needsScreenRecordingPermission: false
+                )
+            },
+            panelPresenter: { _, _, _, _ in
+                presentedCount += 1
+            },
+            expandSettleStepNanoseconds: 40_000_000
+        )
+
+        // First toggle begins temporary expansion for off-display capture.
+        controller.toggle(for: engine, onOpenSettings: {})
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertFalse(engine.isHidden, "Engine should be temporarily expanded while waiting to capture")
+
+        // Second rapid toggle cancels the in-flight showTask.
+        controller.toggle(for: engine, onOpenSettings: {})
+        try await Task.sleep(nanoseconds: 60_000_000)
+
+        XCTAssertTrue(engine.isHidden, "Cancelling showTask must restore engine to hidden state via defer")
+        XCTAssertEqual(presentedCount, 0, "Cancelled showTask must not present a stale floating bar panel")
+        XCTAssertFalse(controller.isShowingInFlight)
     }
 }

@@ -223,11 +223,13 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
             kAXExtrasMenuBarAttribute as CFString,
             &extrasBarRef
         )
-        guard barStatus == .success, let extrasBarRef else {
+        guard barStatus == .success,
+              let extrasBarRef,
+              CFGetTypeID(extrasBarRef) == AXUIElementGetTypeID() else {
             return false
         }
 
-        let extrasBar = extrasBarRef as! AXUIElement
+        let extrasBar = unsafeBitCast(extrasBarRef, to: AXUIElement.self)
         var childrenRef: CFTypeRef?
         let childrenStatus = AXUIElementCopyAttributeValue(
             extrasBar,
