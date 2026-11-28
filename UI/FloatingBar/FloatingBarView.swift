@@ -23,6 +23,9 @@ private struct MouseClickCatcherView: NSViewRepresentable {
         var onLeftClick: (() -> Void)?
         var onRightClick: (() -> Void)?
 
+        // Non-activating panel: without this the first click only makes the panel key and is swallowed.
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
         override func mouseDown(with event: NSEvent) {
             if event.modifierFlags.contains(.control) {
                 onRightClick?()
@@ -83,16 +86,17 @@ public struct FloatingBarView: View {
                             .resizable()
                             .interpolation(.high)
                             .aspectRatio(contentMode: .fit)
-                            .frame(maxWidth: 24, maxHeight: 20)
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 3)
+                            .frame(minWidth: 22, maxWidth: 48, minHeight: 22, maxHeight: 22)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 5)
 
                         MouseClickCatcherView(
                             onLeftClick: { onItemClick(entry.item, .left) },
                             onRightClick: { onItemClick(entry.item, .right) }
                         )
                     }
-                    .frame(minWidth: 28, minHeight: 28)
+                    .frame(minWidth: 36, minHeight: 34)
+                    .contentShape(Rectangle())
                     .help(entry.item.appName)
                     .onHover { isHovering in
                         hoveredItemID = isHovering ? entry.id : (hoveredItemID == entry.id ? nil : hoveredItemID)
