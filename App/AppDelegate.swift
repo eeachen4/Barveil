@@ -9,8 +9,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     public let preferencesStore = PreferencesStore()
     public let proxyIconManager = ProxyIconManager()
     public private(set) var engine: (any MenuBarEngine)?
+    public private(set) var settingsViewModel: SettingsViewModel?
+
     private let floatingBarController = FloatingBarController()
-    private var fallbackStatusItem: NSStatusItem?
+    private var modernStatusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var signalSources: [DispatchSourceSignal] = []
 
@@ -24,6 +26,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         self.engine = routedEngine
 
+        let viewModel = SettingsViewModel(
+            engine: routedEngine,
+            preferencesStore: preferencesStore,
+            proxyIconManager: proxyIconManager
+        )
+        self.settingsViewModel = viewModel
+
         let permissions = PermissionManager.shared.snapshot()
         print("[Barveil] Launch initialized")
         print("[Barveil] macOS Version: \(version.majorVersion).\(version.minorVersion).\(version.patchVersion) (\(ProcessInfo.processInfo.operatingSystemVersionString))")
@@ -33,26 +42,26 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         installSignalHandlers()
 
         proxyIconManager.onOpenSettings = { [weak self] in
-            self?.openSettingsWindow()
+            self?.openSettingsWindow(selecting: .general)
         }
         proxyIconManager.onRestoreOriginalIcon = { [weak self] config in
             self?.preferencesStore.preferences.proxyIcons.removeAll { $0.id == config.id }
         }
         proxyIconManager.onRequestChangeIcon = { [weak self] _ in
-            self?.openSettingsWindow()
+            self?.openSettingsWindow(selecting: .customIcons)
         }
         proxyIconManager.start(with: preferencesStore.preferences.proxyIcons)
 
         if let legacyEngine = routedEngine as? LegacyMenuBarEngine {
             legacyEngine.onOpenSettings = { [weak self] in
-                self?.openSettingsWindow()
+                self?.openSettingsWindow(selecting: .general)
             }
             legacyEngine.onFloatingBarToggle = { [weak self, weak legacyEngine] in
                 guard let self, let legacyEngine, legacyEngine.expandMode == .floatingBar else {
                     return false
                 }
                 self.floatingBarController.toggle(for: legacyEngine) { [weak self] in
-                    self?.openSettingsWindow()
+                    self?.openSettingsWindow(selecting: .general)
                 }
                 return true
             }
@@ -73,16 +82,32 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         engine?.restoreAllOnExit()
     }
 
-    @objc
-    public func openSettingsWindow() {
+    public func ensureSettingsViewModel() -> SettingsViewModel {
+        if let existing = settingsViewModel {
+            return existing
+        }
+        let activeEngine = engine ?? EngineRouter.makeEngine(preferencesStore: preferencesStore)
+        self.engine = activeEngine
+        let created = SettingsViewModel(
+            engine: activeEngine,
+            preferencesStore: preferencesStore,
+            proxyIconManager: proxyIconManager
+        )
+        self.settingsViewModel = created
+        return created
+    }
+
+    public func openSettingsWindow(selecting tab: SettingsTab = .general) {
+        let viewModel = ensureSettingsViewModel()
+        viewModel.selectedTab = tab
+
         if settingsWindow == nil {
-            let kind = engine?.engineKind ?? EngineRouter.engineKind()
-            let contentView = SettingsView(engineKind: kind)
-            let hostingController = NSHostingController(rootView: contentView)
+            let hostingController = NSHostingController(rootView: SettingsView(viewModel: viewModel))
             let window = NSWindow(contentViewController: hostingController)
             window.title = "Barveil Settings"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            window.setContentSize(NSSize(width: 560, height: 380))
+            window.setContentSize(NSSize(width: 780, height: 540))
+            window.minSize = NSSize(width: 680, height: 460)
             window.center()
             window.isReleasedWhenClosed = false
             self.settingsWindow = window
@@ -101,14 +126,61 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             button.target = self
             button.action = #selector(handleModernStatusItemClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.toolTip = "Barveil"
+            button.toolTip = "Barveil (Left-click: Toggle, Right-click: Menu)"
         }
-        self.fallbackStatusItem = item
+        self.modernStatusItem = item
     }
 
     @objc
     private func handleModernStatusItemClick(_ sender: Any?) {
-        openSettingsWindow()
+        let event = NSApp.currentEvent
+        let isRightClick = event?.type == .rightMouseUp
+            || (event?.modifierFlags.contains(.control) ?? false)
+
+        if isRightClick {
+            presentModernContextMenu()
+        } else {
+            ensureSettingsViewModel().toggleHidden()
+        }
+    }
+
+    private func presentModernContextMenu() {
+        let menu = NSMenu()
+        let toggleTitle = (engine?.isHidden ?? false) ? "Expand Menu Bar Items" : "Collapse Menu Bar Items"
+        let toggleItem = NSMenuItem(title: toggleTitle, action: #selector(menuModernToggle), keyEquivalent: "")
+        toggleItem.target = self
+        menu.addItem(toggleItem)
+
+        menu.addItem(.separator())
+
+        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(menuOpenSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+
+        let quitItem = NSMenuItem(title: "Quit Barveil", action: #selector(menuQuit), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
+
+        guard let modernStatusItem else { return }
+        modernStatusItem.menu = menu
+        modernStatusItem.button?.performClick(nil)
+        modernStatusItem.menu = nil
+    }
+
+    @objc
+    private func menuModernToggle() {
+        ensureSettingsViewModel().toggleHidden()
+    }
+
+    @objc
+    private func menuOpenSettings() {
+        openSettingsWindow(selecting: .general)
+    }
+
+    @objc
+    private func menuQuit() {
+        restoreAllOnExit()
+        NSApp.terminate(nil)
     }
 
     private func installSignalHandlers() {

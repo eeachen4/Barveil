@@ -8,7 +8,7 @@ struct BarveilApp: App {
 
     var body: some Scene {
         Settings {
-            SettingsView(engineKind: appDelegate.engine?.engineKind ?? EngineRouter.engineKind())
+            SettingsView(viewModel: appDelegate.ensureSettingsViewModel())
         }
     }
 }

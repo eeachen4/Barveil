@@ -140,8 +140,14 @@ public final class ModernMenuBarEngine: MenuBarEngine, ObservableObject {
     }
 
     public func updateHotkey(_ descriptor: HotkeyDescriptor) {
-        preferencesStore.preferences.hotkey = descriptor
-        if isStarted {
+        if preferencesStore.preferences.hotkey != descriptor {
+            preferencesStore.preferences.hotkey = descriptor
+        }
+        applyHotkey(descriptor)
+    }
+
+    public func applyHotkey(_ descriptor: HotkeyDescriptor) {
+        if isStarted && hotkeyManager.currentDescriptor != descriptor {
             hotkeyManager.register(descriptor) { [weak self] in
                 try? self?.toggleHidden()
             }
