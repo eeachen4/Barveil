@@ -97,7 +97,19 @@ public final class LegacyMenuBarEngine: NSObject, MenuBarEngine, ObservableObjec
     }
 
     public func fetchItems() async throws -> [MenuBarItem] {
-        // Populated with live CGWindowList scanning in Milestone 4; also enumerates running menu bar candidates.
+        let scanner = MenuBarWindowScanner()
+        var excluded: Set<CGWindowID> = []
+        if let sepID = separatorWindowID {
+            excluded.insert(sepID)
+        }
+        let scanned = scanner.scanAllItems(
+            separatorMinX: separatorScreenFrame?.minX,
+            excludedWindowIDs: excluded
+        )
+        if !scanned.isEmpty {
+            return scanned
+        }
+
         let ownBundleID = Bundle.main.bundleIdentifier ?? "com.barveil.app"
         return NSWorkspace.shared.runningApplications
             .filter { app in

@@ -6,7 +6,9 @@ import SwiftUI
 
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate {
+    public let preferencesStore = PreferencesStore()
     public private(set) var engine: (any MenuBarEngine)?
+    private let floatingBarController = FloatingBarController()
     private var fallbackStatusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var signalSources: [DispatchSourceSignal] = []
@@ -15,7 +17,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
 
         let version = ProcessInfo.processInfo.operatingSystemVersion
-        let routedEngine = EngineRouter.makeEngine(majorVersion: version.majorVersion)
+        let routedEngine = EngineRouter.makeEngine(
+            majorVersion: version.majorVersion,
+            preferencesStore: preferencesStore
+        )
         self.engine = routedEngine
 
         let permissions = PermissionManager.shared.snapshot()
@@ -30,6 +35,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             legacyEngine.onOpenSettings = { [weak self] in
                 self?.openSettingsWindow()
             }
+            legacyEngine.onFloatingBarToggle = { [weak self, weak legacyEngine] in
+                guard let self, let legacyEngine, legacyEngine.expandMode == .floatingBar else {
+                    return false
+                }
+                self.floatingBarController.toggle(for: legacyEngine) { [weak self] in
+                    self?.openSettingsWindow()
+                }
+                return true
+            }
             legacyEngine.start()
         } else {
             routedEngine.start()
@@ -42,6 +56,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     public func restoreAllOnExit() {
+        floatingBarController.dismiss()
         engine?.restoreAllOnExit()
     }
 
