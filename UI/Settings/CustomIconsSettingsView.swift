@@ -29,6 +29,21 @@ struct CustomIconsSettingsView: View {
             .padding()
             .background(Color(nsColor: .controlBackgroundColor))
 
+            if viewModel.engineKind == .legacy {
+                Divider()
+                HStack(spacing: 8) {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(.secondary)
+                    Text("Tip: Hold ⌘ and drag the target app's original icon to the left of Barveil's divider to avoid seeing both icons.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(Color.primary.opacity(0.03))
+            }
+
             Divider()
 
             let configs = viewModel.preferences.proxyIcons

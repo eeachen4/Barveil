@@ -53,6 +53,7 @@
 		CE3872F65B74073F99BE47E0 /* FloatingBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11826AD65BAA27F981F6A475 /* FloatingBarView.swift */; };
 		D311C0B781BB7C5BDACEDAE9 /* LegacyMenuBarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7BD779C3DFB3D89D76D9E22 /* LegacyMenuBarEngine.swift */; };
 		DA86C056AC51645DCDE770AB /* Milestone1Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BD33C8690AE824156F30EAC /* Milestone1Tests.swift */; };
+		DECE17E6C9DB7BDC18B897CF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABF21AFB392C1C196299B1BD /* Assets.xcassets */; };
 		E00824BF01280544310DA759 /* MenuBarWindowScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5A0BF42818BC367AE0B024 /* MenuBarWindowScanner.swift */; };
 		F21037E1014644E7A5D670FB /* LaunchAtLoginManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C493A3DCFEC26448798AEAF /* LaunchAtLoginManager.swift */; };
 		F30313591B49659653796F79 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB38572AB5946E98ABF43FDF /* AppKit.framework */; };
@@ -131,6 +132,7 @@
 		9B107D7AD34EE555D18A43E9 /* ServiceManagement.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ServiceManagement.framework; path = System/Library/Frameworks/ServiceManagement.framework; sourceTree = SDKROOT; };
 		9C493A3DCFEC26448798AEAF /* LaunchAtLoginManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLoginManager.swift; sourceTree = "<group>"; };
 		AA57F4B8B77205DC24CB45A8 /* libBarveilCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libBarveilCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		ABF21AFB392C1C196299B1BD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B1AB29DD2FEE3FE43D6B0B2E /* ScreenCaptureKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ScreenCaptureKit.framework; path = System/Library/Frameworks/ScreenCaptureKit.framework; sourceTree = SDKROOT; };
 		B287B5150D89FC433008EFD2 /* BarveilApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarveilApp.swift; sourceTree = "<group>"; };
 		B6A4A0B51A8D3B20A15A39E4 /* ProxyIconManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyIconManager.swift; sourceTree = "<group>"; };
@@ -241,6 +243,7 @@
 		48C74514F673A43AF3045E87 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				ABF21AFB392C1C196299B1BD /* Assets.xcassets */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -358,6 +361,7 @@
 			buildConfigurationList = 41231769D4E78A762D8370C4 /* Build configuration list for PBXNativeTarget "Barveil" */;
 			buildPhases = (
 				963302255CF1FAFBA6C1FAD9 /* Sources */,
+				61C57A8E2B9F3B60676925D7 /* Resources */,
 				C7F16AFF87AA6A2CF7D90B8D /* Frameworks */,
 			);
 			buildRules = (
@@ -476,6 +480,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		61C57A8E2B9F3B60676925D7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DECE17E6C9DB7BDC18B897CF /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		509C48A26CA750A217CDF54D /* Copy Swift Objective-C Interface Header */ = {

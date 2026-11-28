@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Native macOS `AppIcon` (`Resources/Assets.xcassets/AppIcon.appiconset`) wired into `Barveil.xcodeproj`.
 - Open-source repository governance (`LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `.editorconfig`).
 - AI coding agent guidance in `AGENTS.md`.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`), issue forms, and pull request template.
